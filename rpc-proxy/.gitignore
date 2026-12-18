@@ -1,0 +1,24 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+
+# Environment files (NEVER commit these)
+.env
+.env.local
+.env.production
+
+# Logs
+*.log
+/var/log/solgizz-rpc-proxy/
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

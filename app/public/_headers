@@ -1,0 +1,6 @@
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://arweave.net; font-src 'self' data:; connect-src 'self' https://api.devnet.solana.com https://api.mainnet-beta.solana.com https://rpc.solgizz.com https://api-v3.raydium.io https://api-v3-devnet.raydium.io https://arweave.net https://node1.irys.xyz https://node2.irys.xyz https://devnet.irys.xyz https://gateway.irys.xyz wss://api.devnet.solana.com wss://api.mainnet-beta.solana.com; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: DENY
