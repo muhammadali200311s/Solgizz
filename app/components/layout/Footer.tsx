@@ -1,12 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { getExplorerAccountUrl, getNetworkDisplayName } from '@/config/network';
+import { getNetworkDisplayName } from '@/config/network';
 
 export function Footer() {
-  const treasuryAddress = process.env.NEXT_PUBLIC_TREASURY_ADDRESS || '';
-  const shortTreasury = treasuryAddress ? `${treasuryAddress.slice(0, 6)}...${treasuryAddress.slice(-4)}` : 'Not configured';
-  const explorerUrl = treasuryAddress ? getExplorerAccountUrl(treasuryAddress) : '#';
   const currentYear = new Date().getFullYear();
 
   return (
@@ -23,33 +20,31 @@ export function Footer() {
               </span>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-white/70">
-              Non-custodial Solana toolkit. Your keys, your coins, your transactions. Open source, transparent fees, zero bots.
+              100% free, open-source, non-custodial Solana toolkit. Your keys, your coins, your transactions. Zero platform fees, zero ads, zero tracking.
             </p>
           </div>
 
-          {/* Treasury Transparency Card */}
+          {/* Open Source & Security Card */}
           <div className="rounded-[20px] border border-white/10 bg-[#2C2C2E] p-5 md:col-span-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-white">Treasury Transparency</h3>
+              <h3 className="text-sm font-medium text-white">100% Free &amp; Open Source</h3>
               <span className="rounded-full bg-[#009963]/20 px-2 py-0.5 text-[11px] font-medium text-[#4ADE80]">
-                Public On-Chain
+                GPL-3.0
               </span>
             </div>
             <p className="text-xs text-white/65">
-              Every Solgizz fee is appended as the final instruction in your transaction. Verify all activity directly on Solscan.
+              No commissions, no referral splits, and no sponsored placements. Every transaction runs directly from your browser and you only pay standard Solana network fees and refundable rent.
             </p>
             <div className="flex items-center justify-between gap-2 rounded-[12px] bg-[#1D1D1F] px-3 py-2">
-              <code className="text-xs font-mono text-white/90 break-all">{shortTreasury}</code>
-              {treasuryAddress && (
-                <a
-                  href={explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 text-xs font-medium text-[#60A5FA] hover:text-white transition-colors"
-                >
-                  Solscan →
-                </a>
-              )}
+              <code className="text-xs font-mono text-white/90">Client-side signing only</code>
+              <a
+                href="https://github.com/muhammadali200311s/Solgizz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 text-xs font-medium text-[#60A5FA] hover:text-white transition-colors"
+              >
+                GitHub →
+              </a>
             </div>
           </div>
 
@@ -60,7 +55,6 @@ export function Footer() {
               <Link href="/tools" className="hover:text-white transition-colors">All 40 Tools</Link>
               <Link href="/tools/token-creator" className="hover:text-white transition-colors">SPL Token Creator</Link>
               <Link href="/settings" className="hover:text-white transition-colors">RPC Settings</Link>
-              <Link href="/advertise" className="hover:text-white transition-colors">Advertise / Sponsor</Link>
               <Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
               <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
             </nav>

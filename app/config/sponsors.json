@@ -1,7 +1,0 @@
-{
-  "slots": [
-    { "id": "home-banner", "placement": "home", "sponsor": null, "startsAt": null, "endsAt": null },
-    { "id": "tool-sidebar", "placement": "tool", "sponsor": null, "startsAt": null, "endsAt": null },
-    { "id": "transaction-success", "placement": "success", "sponsor": null, "startsAt": null, "endsAt": null }
-  ]
-}

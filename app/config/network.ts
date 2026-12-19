@@ -71,9 +71,7 @@ export function isMainnet(): boolean {
  * Get explorer base URL for transaction/account links
  */
 export function getExplorerBaseUrl(): string {
-  return getNetwork() === 'mainnet'
-    ? 'https://solscan.io'
-    : 'https://solscan.io';
+  return 'https://solscan.io';
 }
 
 /**

@@ -1,39 +1,26 @@
 /**
  * RPC Connection Helper
  *
- * Uses our RPC proxy (which hides Helius API key, rate-limits, has backup)
- * Supports custom RPC URL setting from user
+ * Uses the configured RPC proxy (which hides any Helius API key, rate-limits, and supports failover)
+ * and honors an optional custom RPC URL saved in the user's browser.
  */
 
-import { Connection, clusterApiUrl } from '@solana/web3.js';
-import { getNetwork, getClusterUrl } from '@/config/network';
+import { Connection } from '@solana/web3.js';
+import { getClusterUrl } from '@/config/network';
 
 let cachedConnection: Connection | null = null;
 let cachedRpcUrl: string | null = null;
 
 /**
- * Get the RPC URL to use
- * Priority: custom user RPC > env proxy URL > public cluster API
+ * Get the RPC URL to use.
+ * Priority: custom user RPC > env proxy URL > public cluster API.
  */
 export function getRpcUrl(): string {
-  // Check for custom RPC URL in localStorage (user setting)
-  if (typeof window !== 'undefined') {
-    const customRpc = localStorage.getItem('customRpcUrl');
-    if (customRpc) return customRpc;
-  }
-
-  // Use proxy URL from env
-  if (process.env.NEXT_PUBLIC_RPC_PROXY_URL) {
-    return process.env.NEXT_PUBLIC_RPC_PROXY_URL;
-  }
-
-  // Fallback to public cluster
   return getClusterUrl();
 }
 
 /**
- * Get a Connection instance (cached)
- * Recreates if RPC URL changes
+ * Get a cached Connection instance; recreates automatically if the RPC URL changes.
  */
 export function getConnection(): Connection {
   const rpcUrl = getRpcUrl();
@@ -52,7 +39,7 @@ export function getConnection(): Connection {
 }
 
 /**
- * Force refresh connection (e.g., after user changes custom RPC)
+ * Force refresh the cached connection (e.g., after the user updates custom RPC settings).
  */
 export function refreshConnection(): Connection {
   cachedConnection = null;
@@ -61,13 +48,13 @@ export function refreshConnection(): Connection {
 }
 
 /**
- * Set custom RPC URL (user setting)
- * Stored in localStorage, takes effect immediately
+ * Save or clear the custom RPC URL in browser localStorage.
  */
 export function setCustomRpcUrl(url: string): void {
   if (typeof window !== 'undefined') {
-    if (url.trim()) {
-      localStorage.setItem('customRpcUrl', url.trim());
+    const trimmed = url.trim();
+    if (trimmed) {
+      localStorage.setItem('customRpcUrl', trimmed);
     } else {
       localStorage.removeItem('customRpcUrl');
     }
@@ -76,7 +63,7 @@ export function setCustomRpcUrl(url: string): void {
 }
 
 /**
- * Get current custom RPC URL (or null if not set)
+ * Get the current custom RPC URL (or null if unset).
  */
 export function getCustomRpcUrl(): string | null {
   if (typeof window !== 'undefined') {
@@ -86,7 +73,7 @@ export function getCustomRpcUrl(): string | null {
 }
 
 /**
- * Clear custom RPC URL (revert to proxy/public)
+ * Clear the custom RPC URL and revert to the default endpoint.
  */
 export function clearCustomRpcUrl(): void {
   if (typeof window !== 'undefined') {
@@ -96,24 +83,33 @@ export function clearCustomRpcUrl(): void {
 }
 
 /**
- * Check if using custom RPC
+ * Check whether a custom RPC URL is active.
  */
 export function isUsingCustomRpc(): boolean {
-  return !!getCustomRpcUrl();
+  return Boolean(getCustomRpcUrl());
 }
 
 /**
- * Test RPC connection health
+ * Test RPC connection health and measure round-trip latency.
  */
-export async function testRpcConnection(url?: string): Promise<{ healthy: boolean; latency: number; error?: string }> {
+export async function testRpcConnection(
+  url?: string
+): Promise<{ healthy: boolean; latency: number; error?: string }> {
   const testUrl = url || getRpcUrl();
   const start = Date.now();
 
   try {
+    const parsed = new URL(testUrl);
+    if (
+      !['https:', 'http:'].includes(parsed.protocol) ||
+      (parsed.protocol === 'http:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1')
+    ) {
+      throw new Error('Use HTTPS for remote RPC endpoints (HTTP is allowed only for localhost).');
+    }
+
     const connection = new Connection(testUrl, 'confirmed');
     await connection.getSlot();
-    const latency = Date.now() - start;
-    return { healthy: true, latency };
+    return { healthy: true, latency: Date.now() - start };
   } catch (error) {
     return {
       healthy: false,

@@ -37,7 +37,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         </div>
       </main>
 
-      {/* Dmazing-inspired floating dark capsule dock */}
+      {/* Floating dark capsule dock */}
       <nav
         aria-label="Quick navigation"
         className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-[#262626] p-1 shadow-[0_14px_40px_rgba(0,0,0,0.28)]"

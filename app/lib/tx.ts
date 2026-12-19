@@ -1,28 +1,30 @@
 /**
  * Transaction Helper
  *
- * Builds, simulates, shows summary, and sends transactions
- * Uses wallet's signAndSendTransaction where supported
- * Never modifies transaction after user signs
+ * Builds, simulates, shows a plain-English cost summary, and sends transactions
+ * using the connected wallet's signAndSendTransaction path where supported.
+ * Never modifies a transaction after the user signs it.
  */
 
-import { Connection, Transaction, TransactionInstruction, VersionedTransaction, PublicKey, LAMPORTS_PER_SOL, Signer } from '@solana/web3.js';
-import { WalletAdapter } from '@solana/wallet-adapter-base';
+import {
+  Connection,
+  Transaction,
+  TransactionInstruction,
+  VersionedTransaction,
+  PublicKey,
+  LAMPORTS_PER_SOL,
+  Signer,
+} from '@solana/web3.js';
+import type { WalletAdapter } from '@solana/wallet-adapter-base';
 import type { WalletContextState } from '@solana/wallet-adapter-react';
-import { getClusterUrl } from '@/config/network';
-import { appendFeeInstruction } from '@/lib/fee';
-import { getStoredReferrer } from '@/lib/referral';
-import type { FeeKey } from '@/config/fees';
+import { getRpcUrl } from '@/lib/rpc';
 
 export interface TxSummary {
   /** Human-readable description of what the transaction does */
   description: string;
-  /** Solgizz fee in SOL */
-  solgizzFee: string;
-  referralReward: string;
   /** Estimated network fee in SOL */
   estimatedNetworkFee: string;
-  /** Estimated rent in SOL (for new accounts) */
+  /** Estimated rent in SOL (for new accounts, negative for rent recovery) */
   estimatedRent: string;
   /** Total estimated cost in SOL */
   totalEstimated: string;
@@ -33,14 +35,8 @@ export interface TxSummary {
 export interface SendTxOptions {
   /** Wallet adapter instance */
   wallet: WalletAdapter;
-  /** Transaction instructions (without fee) */
+  /** Transaction instructions */
   instructions: TransactionInstruction[];
-  /** Fee options */
-  feeOptions: {
-    tool: FeeKey;
-    referrerPublicKey?: PublicKey;
-    additionalFeeLamports?: number;
-  };
   /** Human-readable description for summary */
   description: string;
   /** Additional rent estimate in lamports (for new ATAs, etc.) */
@@ -58,7 +54,7 @@ export interface SendTxOptions {
 }
 
 /**
- * Estimate network fee by simulating transaction
+ * Estimate network fee for a transaction message.
  */
 export async function estimateNetworkFee(
   connection: Connection,
@@ -67,7 +63,9 @@ export async function estimateNetworkFee(
 ): Promise<number> {
   try {
     transaction.feePayer = payer;
-    transaction.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+    if (!transaction.recentBlockhash) {
+      transaction.recentBlockhash = (await connection.getLatestBlockhash('confirmed')).blockhash;
+    }
 
     const fee = await connection.getFeeForMessage(transaction.compileMessage(), 'confirmed');
     if (fee.value === null) throw new Error('Network fee estimate unavailable.');
@@ -78,155 +76,112 @@ export async function estimateNetworkFee(
 }
 
 /**
- * Build transaction summary for user display
+ * Build a plain-English transaction summary (network fee + rent only — zero platform fees).
  */
 export async function buildTxSummary(
   connection: Connection,
   instructions: TransactionInstruction[],
-  feeOptions: { tool: FeeKey; referrerPublicKey?: PublicKey; additionalFeeLamports?: number },
   description: string,
   additionalRentLamports = 0,
   warnings: string[] = [],
   payer?: PublicKey
 ): Promise<TxSummary> {
   const tempTx = new Transaction().add(...instructions);
-
-  // Get fee info
-  const proposedReferrer = feeOptions.referrerPublicKey ?? getStoredReferrer(payer);
-  const effectiveReferrer = proposedReferrer && !proposedReferrer.equals(payer ?? PublicKey.default) ? proposedReferrer : undefined;
-  const { treasuryAmount, referrerAmount } = await import('@/config/fees').then(m =>
-    m.calculateReferralSplit(m.getFee(feeOptions.tool) + (feeOptions.additionalFeeLamports || 0), effectiveReferrer?.toBase58())
+  const estimatedNetworkFee = await estimateNetworkFee(
+    connection,
+    tempTx,
+    payer ?? PublicKey.default
   );
-  const totalFeeLamports = treasuryAmount + referrerAmount;
-
-  // Estimate network fee
-  const estimatedNetworkFee = await estimateNetworkFee(connection, tempTx, payer ?? new PublicKey('11111111111111111111111111111111'));
-
-  const totalLamports = totalFeeLamports + estimatedNetworkFee + additionalRentLamports;
+  const totalLamports = estimatedNetworkFee + additionalRentLamports;
 
   return {
     description,
-    solgizzFee: (totalFeeLamports / LAMPORTS_PER_SOL).toFixed(4),
-    referralReward: (referrerAmount / LAMPORTS_PER_SOL).toFixed(4),
-    estimatedNetworkFee: (estimatedNetworkFee / LAMPORTS_PER_SOL).toFixed(4),
-    estimatedRent: (additionalRentLamports / LAMPORTS_PER_SOL).toFixed(4),
-    totalEstimated: (totalLamports / LAMPORTS_PER_SOL).toFixed(4),
+    estimatedNetworkFee: (estimatedNetworkFee / LAMPORTS_PER_SOL).toFixed(6),
+    estimatedRent: (additionalRentLamports / LAMPORTS_PER_SOL).toFixed(6),
+    totalEstimated: (totalLamports / LAMPORTS_PER_SOL).toFixed(6),
     warnings,
   };
 }
 
 /**
- * Send transaction using wallet's signAndSendTransaction
- * Never modifies transaction after signing
- */
-export async function sendTransaction(
-  wallet: WalletAdapter,
-  connection: Connection,
-  instructions: TransactionInstruction[],
-  feeOptions: { tool: FeeKey; referrerPublicKey?: PublicKey; additionalFeeLamports?: number },
-  treasuryPublicKey: PublicKey,
-  userPublicKey: PublicKey,
-  signers: Signer[] = []
-): Promise<string> {
-  // Build transaction with fee as LAST instruction
-  const transaction = new Transaction().add(...instructions);
-
-  // Append fee instruction (always last)
-  appendFeeInstruction(transaction, {
-    tool: feeOptions.tool,
-    userPublicKey,
-    treasuryPublicKey,
-    referrerPublicKey: feeOptions.referrerPublicKey,
-    additionalFeeLamports: feeOptions.additionalFeeLamports,
-  });
-
-  // Set fee payer and recent blockhash
-  transaction.feePayer = userPublicKey;
-  transaction.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
-  if (signers.length) transaction.partialSign(...signers);
-
-  return wallet.sendTransaction(transaction, connection, { skipPreflight: false, preflightCommitment: 'confirmed' });
-}
-
-/**
- * Wait for transaction confirmation
- */
-export async function confirmTransaction(
-  connection: Connection,
-  signature: string,
-  commitment: 'confirmed' | 'finalized' = 'confirmed'
-): Promise<void> {
-  const result = await connection.confirmTransaction(signature, commitment);
-  if (result.value.err) {
-    throw new Error('Transaction failed: ' + JSON.stringify(result.value.err));
-  }
-}
-
-/**
- * Complete flow: build summary → show to user → send → confirm
- * This is the main entry point for tools
+ * Complete flow: build → simulate → show summary → send → confirm.
  */
 export async function executeToolTransaction(options: SendTxOptions): Promise<string> {
-  const { wallet, instructions, feeOptions, description, additionalRentLamports = 0, warnings = [], signers = [], onSent, onConfirmed, onError } = options;
+  const {
+    wallet,
+    instructions,
+    description,
+    additionalRentLamports = 0,
+    warnings = [],
+    signers = [],
+    onSent,
+    onConfirmed,
+    onError,
+  } = options;
 
   if (!wallet.publicKey) {
     throw new Error('Wallet not connected');
   }
 
-  // Create connection
-  const connection = new Connection(getClusterUrl(), 'confirmed');
+  const connection = new Connection(getRpcUrl(), 'confirmed');
+  const latest = await connection.getLatestBlockhash('confirmed');
+  const transaction = new Transaction().add(...instructions);
+  transaction.feePayer = wallet.publicKey;
+  transaction.recentBlockhash = latest.blockhash;
 
-  // Get treasury address from env
-  const treasuryAddress = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-  if (!treasuryAddress) {
-    throw new Error('Treasury address not configured');
+  const estimatedNetworkFee = await estimateNetworkFee(connection, transaction, wallet.publicKey);
+  const simulation = await connection.simulateTransaction(transaction);
+  if (simulation.value.err) {
+    const tail = simulation.value.logs?.length ? `\n${simulation.value.logs.slice(-5).join('\n')}` : '';
+    throw new Error(`Transaction simulation failed: ${JSON.stringify(simulation.value.err)}${tail}`);
   }
-  const treasuryPublicKey = new PublicKey(treasuryAddress);
 
-  // Build summary for user confirmation
-  const summary = await buildTxSummary(
-    connection,
-    instructions,
-    feeOptions,
-    description,
-    additionalRentLamports,
-    warnings,
-    wallet.publicKey,
-  );
+  const rentLabel =
+    additionalRentLamports < 0
+      ? `Estimated rent recovery: ${(-additionalRentLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`
+      : `Estimated rent: ${(additionalRentLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`;
+  const totalLamports = estimatedNetworkFee + additionalRentLamports;
 
-  // Never open the wallet until the user has seen the complete transaction cost.
   if (typeof window !== 'undefined') {
     const lines = [
-      summary.description,
-      `Solgizz fee: ${summary.solgizzFee} SOL`,
-      ...(Number(summary.referralReward) > 0 ? [`Referral reward (20%): ${summary.referralReward} SOL`] : []),
-      `Estimated network fee: ${summary.estimatedNetworkFee} SOL`,
-      `Estimated rent: ${summary.estimatedRent} SOL`,
-      `Estimated total: ${summary.totalEstimated} SOL`,
-      ...summary.warnings,
+      description,
+      `Platform fee: Free (0 SOL)`,
+      `Estimated network fee: ${(estimatedNetworkFee / LAMPORTS_PER_SOL).toFixed(6)} SOL`,
+      rentLabel,
+      `Estimated total: ${(totalLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`,
+      ...warnings,
     ];
-    if (!window.confirm(lines.join('\n'))) throw new Error('Transaction cancelled.');
+    if (!window.confirm(lines.join('\n'))) {
+      throw new Error('Transaction cancelled.');
+    }
   }
 
   try {
-    // Send transaction
-    const signature = await sendTransaction(
-      wallet,
-      connection,
-      instructions,
-      feeOptions,
-      treasuryPublicKey,
-      wallet.publicKey,
-      signers
-    );
+    if (signers.length) {
+      transaction.partialSign(...signers);
+    }
+
+    const signature = await wallet.sendTransaction(transaction, connection, {
+      skipPreflight: false,
+      preflightCommitment: 'confirmed',
+      maxRetries: 3,
+    });
 
     onSent?.(signature);
 
-    // Confirm
-    await confirmTransaction(connection, signature);
+    const confirmation = await connection.confirmTransaction(
+      {
+        signature,
+        blockhash: latest.blockhash,
+        lastValidBlockHeight: latest.lastValidBlockHeight,
+      },
+      'confirmed'
+    );
+    if (confirmation.value.err) {
+      throw new Error(`Transaction failed: ${JSON.stringify(confirmation.value.err)}`);
+    }
 
     onConfirmed?.(signature);
-
     return signature;
   } catch (error) {
     onError?.(error as Error);

@@ -1,19 +1,38 @@
-# Solgizz — Non-Custodial Solana Toolkit
+# Solgizz — Free, Open-Source Non-Custodial Solana Toolkit
 
-A decentralized Solana toolkit with tools for token creation, liquidity, launchpads, NFTs, and wallet utilities. Built with Next.js, TypeScript, and Tailwind CSS.
+A 100% free, open-source, non-custodial Solana utility suite built with **Next.js**, **TypeScript**, and **Tailwind CSS**. Includes tools for token creation, Token-2022 extensions, authority management, CSV airdrops, DEX liquidity pools, swaps, NFTs, and wallet utilities — with **zero platform fees, zero commissions, zero ads, and zero trackers**.
 
-## Architecture
+> **Safety first:** Solgizz defaults to **Devnet**, never asks for private keys or seed phrases, simulates transactions before opening your wallet, and performs all signing strictly client-side.
 
-```
-solgizz/
-├── app/              # Next.js static export (frontend)
-│   ├── config/       # fees.ts, network.ts
-│   ├── lib/          # fee.ts, tx.ts, rpc.ts
-│   ├── components/   # React components
-│   ├── pages/        # Pages (tools + layout)
-│   └── styles/       # Tailwind/globals
-├── rpc-proxy/        # Node.js RPC proxy (hides Helius API key)
-└── package.json      # Monorepo workspace
+## Highlights
+
+- **100% Free Forever**: No platform fees, no treasury transfers, no referral splits, no sponsor slots, and no analytics.
+- **Strictly Non-Custodial**: Your keys never leave your wallet (Phantom, Solflare, Backpack via Wallet Standard).
+- **Zero Manipulation Tools**: No volume bots, bundlers, sniper scripts, or pasted-key collectors.
+- **Pre-Sign Simulation**: Transactions are simulated before prompting your wallet, showing estimated network fees and refundable rent.
+- **Optional RPC Proxy**: Self-hostable Node.js proxy in `rpc-proxy/` to keep Helius/Jupiter API keys server-side with IP rate limiting, origin checks, JSON-RPC batch validation, secret redaction in logs, and automatic failover.
+- **Open Source**: Licensed under `GPL-3.0-only`.
+
+## Tech Stack
+
+- **Frontend (`app/`)**: Next.js 16 (static export), React 19, TypeScript, Tailwind CSS
+- **Solana & DeFi SDKs**: `@solana/web3.js`, `@solana/spl-token`, `@solana/wallet-adapter-*`, Metaplex Umi (`mpl-token-metadata` + Irys/Arweave uploads), Raydium SDK v2, Meteora DLMM, Orca Whirlpools, Pump SDK, Streamflow
+- **RPC Proxy (`rpc-proxy/`)**: Node.js, Express, TypeScript, `express-rate-limit`, CORS/origin enforcement
+
+## Project Structure
+
+```text
+Solgizz/
+├── app/                   # Next.js static export frontend
+│   ├── components/        # Layout, wallet provider, and tool UI components
+│   ├── config/            # Network config & well-known token impersonation list
+│   ├── lib/               # Transaction simulation/sender, RPC, CSV, Metaplex, vanity helpers
+│   ├── pages/             # Landing page, tool directory, token creator, dynamic tools, settings
+│   ├── public/            # Security headers (_headers with strict CSP)
+│   └── styles/            # Tailwind CSS globals
+├── rpc-proxy/             # Optional Node.js proxy (hides Helius & Jupiter API keys)
+├── LICENSE                # GPL-3.0-only
+└── package.json           # npm workspaces monorepo
 ```
 
 ## Quick Start
@@ -21,118 +40,96 @@ solgizz/
 ### Prerequisites
 - Node.js 20+
 - npm 10+
-- Helius API key (free tier: 1M credits/month)
+- Optional: [Helius](https://helius.dev/) API key (for higher RPC limits via `rpc-proxy`) and [Jupiter](https://developers.jup.ag/) API key (for swaps)
 
 ### Local Development
 
 ```bash
-# 1. Install all dependencies
+# 1. Install dependencies across workspaces
 npm run install:all
 
-# 2. Configure environment
+# 2. Configure frontend environment (optional — defaults to Devnet public RPC)
 cp app/.env.example app/.env.local
-# Edit app/.env.local with your values
 
-# 3. Start RPC proxy (separate terminal)
+# 3. (Optional) Start RPC proxy in a separate terminal
 cd rpc-proxy
 cp .env.example .env
-# Edit .env with your Helius API key
+# Edit .env with your HELIUS_RPC_URL (and optional BACKUP_RPC_URL / JUPITER_API_KEY)
 npm run dev
 
-# 4. Start Next.js app
+# 4. Start the Next.js app
 cd ../app
 npm run dev
 ```
 
-Visit `http://localhost:3000`
+Open `http://localhost:3000`.
 
-### Production Deployment
+### Build & Typecheck
 
-See `rpc-proxy/README.md` for VPS deployment with pm2 + nginx.
+```bash
+npm run build        # Builds both app (static export) and rpc-proxy
+npm run build:app    # Frontend static export only
+npm run build:proxy  # RPC proxy TypeScript build only
+```
 
-## Key Principles
+On Windows PowerShell where `npm.ps1` may be restricted, use `npm.cmd` instead of `npm`.
 
-- **Non-custodial**: Your keys, your coins. No private keys ever leave your wallet.
-- **Transparent fees**: Fee = last instruction in YOUR transaction. Treasury address public.
-- **No bots/manipulation**: No volume bots, bundlers, sniper bots, or tools requiring other wallets' keys.
-- **Devnet first**: Every tool tested on devnet before mainnet.
-- **Open source**: GPL-3.0-only. Verify everything yourself.
+## Included Tools (40 Utilities)
 
-## Phase 1 Tools (MVP)
+All available tools are **100% free** — you only pay standard Solana network fees, refundable account rent, and any third-party protocol or permanent storage charges (e.g., Arweave/Irys, Raydium, Streamflow) directly on-chain from your wallet.
 
-| Tool | Fee | Status |
-|------|-----|--------|
-| SPL Token Creator | 0.05 SOL | ✅ |
-| Vanity Token Address | +0.02 SOL | ✅ |
-| Revoke Mint Authority | Free | ✅ |
-| Revoke Freeze Authority | Free | ✅ |
-| Make Immutable | Free | ✅ |
-| Update Metadata | Free | ✅ |
-| Burn Tokens | Free | ✅ |
-| Token Multisender (CSV) | 0.0003 SOL/wallet | ✅ |
-| Close Empty Accounts | Free | ✅ |
-| Wrap/Unwrap SOL | Free | ✅ |
-| Token Security Checker | Free | ✅ |
-| Devnet Mode | Free | ✅ |
+| Category | Tools |
+|----------|-------|
+| **Token Launch** | SPL Token Creator, Vanity Token Address, Token-2022 Creator, Tax Token Creator, Launchpad Create (Pump.fun / Raydium LaunchLab / letsBONK.fun), Creator Fee Claim |
+| **Token Management** | Revoke Mint Authority, Revoke Freeze Authority, Make Immutable, Update Metadata, Burn Tokens, Mint More Tokens, Freeze / Unfreeze Account, Token-2022 Tax Collector |
+| **Distribution** | Token Multisender (CSV, up to 5,000 wallets, Token-2022 transfer-fee aware, localStorage resume), SOL Multisender (CSV), Holder Snapshot, Holder Airdrop, NFT Multisender (CSV) |
+| **Liquidity & Vesting** | Create Raydium CPMM Pool, Add / Remove Raydium Liquidity, Create Meteora DLMM Pool, Create Orca Whirlpool, Burn Raydium LP Tokens, LP Fee Claim, My Pools, Token Lock / Vesting (Streamflow) |
+| **Swap** | Swap via Jupiter (any supported token pair, zero added integrator fee) |
+| **NFT** | NFT Creator (Arweave metadata), NFT Burn |
+| **Wallet Utilities** | Close Empty Accounts, Wrap / Unwrap SOL, Bulk Balance Checker, Wallet Scope, Token Incinerator, Vanity Wallet Generator *(intentionally not offered — non-custodial policy)* |
+| **Research & Safety** | Token Security Checker, Rent & Fee Calculator, Claim Center, Devnet Mode |
 
-## Phase 3 Liquidity and Token Schedule Tools
-
-| Tool | Support | Status |
-|------|---------|--------|
-| Create Raydium CPMM pool | Create pool and seed initial liquidity | ✅ |
-| Add / remove Raydium CPMM liquidity | Deposit or withdraw through a pool ID | ✅ |
-| Create Meteora DLMM pool | Create pool, then seed its first position | ✅ |
-| Create Orca Whirlpool | Create pool, then open its first position | ✅ |
-| Burn Raydium CPMM LP tokens | Permanently burn wallet-held LP tokens | ✅ |
-| Claim liquidity fees | Meteora DLMM and Orca Whirlpool positions | ✅ |
-| My Pools | Raydium LP-token matches, Meteora positions, Orca positions | ✅ |
-| Token lock / vesting | Streamflow schedule with cancellation and transfer disabled | ✅ |
-
-Pool creation on Meteora and Orca uses two wallet approvals: one to create the pool and one to add the initial position. If the second transaction fails, the empty pool remains. Raydium CPMM fees accrue to pool reserves and are realized when liquidity is withdrawn, so there is no separate Raydium fee-claim transaction.
-
-Referral links are captured from `?ref=<wallet>` and split 20% of each eligible app fee to the referrer; the treasury receives the remaining 80% in the same transaction. The wallet cannot refer itself. Homepage, tool, and success sponsor placements are configured in `app/config/sponsors.json`; the slots remain empty until configured with an approved HTTPS sponsor entry.
-
-## Phase 4 Launchpad and Creator Tools
-
-| Tool | Support | Status |
-|------|---------|--------|
-| Token launchpad | Pump.fun, Raydium LaunchLab, and letsBONK.fun; no bundled buys | ✅ |
-| Creator fee claim | Pump.fun and Raydium LaunchLab | ✅ |
-| NFT creator | Create a one-of-one SPL NFT with permanent Arweave metadata | ✅ |
-| NFT burn | Burn a wallet-held NFT and close its token account | ✅ |
-| NFT multisender | CSV transfers, up to 100 NFTs, batched for review | ✅ |
-| Token incinerator | Burn the connected wallet's full classic SPL-token balance | ✅ |
-| Claim Center | Close empty accounts, withdraw authorized Token-2022 withheld fees, and claim entered Pump.fun creator mints | ✅ |
-
-Pump.fun launch and creator-fee actions require mainnet with the official Pump SDK. Token incinerator currently handles classic SPL tokens; Token-2022 balances are not burned by that tool. Claim Center handles the listed account and fee sources; use LP Fee Claim for Meteora and Orca positions. Sponsor slots are empty by default and are managed in the local configuration.
+### Notes
+- **Pump.fun** and **letsBONK.fun** launches/claims require mainnet via the official SDKs.
+- **Meteora DLMM** and **Orca Whirlpool** pool creation runs in two wallet approvals (pool creation, then initial liquidity seeding).
+- **Raydium CPMM** LP fees accrue inside pool reserves and are realized on withdrawal.
+- **Token Incinerator** burns classic SPL token balances; Token-2022 accounts are skipped by that tool.
 
 ## Environment Variables
 
 ### App (`app/.env.local`)
 ```env
-NEXT_PUBLIC_NETWORK=devnet          # devnet | mainnet (default: devnet)
-NEXT_PUBLIC_TREASURY_ADDRESS=...    # Treasury public key
-NEXT_PUBLIC_RPC_PROXY_URL=          # Your RPC proxy URL (optional for dev)
-NEXT_PUBLIC_JUPITER_PROXY_URL=      # Usually https://rpc.solgizz.com/jupiter/build
+NEXT_PUBLIC_NETWORK=devnet        # devnet | mainnet (default: devnet)
+NEXT_PUBLIC_RPC_PROXY_URL=        # Optional: your self-hosted RPC proxy URL
+NEXT_PUBLIC_JUPITER_PROXY_URL=    # Optional: e.g. http://localhost:3001/jupiter/build
 ```
+
+If you deploy behind a custom RPC proxy domain, add that origin to `connect-src` in `app/public/_headers`.
 
 ### RPC Proxy (`rpc-proxy/.env`)
 ```env
-HELIUS_RPC_URL=https://...          # Required: Helius RPC with API key
-BACKUP_RPC_URL=https://...          # Optional: Fallback RPC
-JUPITER_API_KEY=...                 # Optional: server-side Swap API key; never place in app/.env.local
-ALLOWED_ORIGINS=https://solgizz.com # CORS origins
-PORT=3001                           # Server port
+HELIUS_RPC_URL=https://devnet.helius-rpc.com/?api-key=YOUR_KEY
+BACKUP_RPC_URL=https://api.devnet.solana.com
+JUPITER_API_KEY=YOUR_JUPITER_KEY  # Optional; never put this in app/.env.local
+ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+PORT=3001
 ```
+
+See [rpc-proxy/README.md](rpc-proxy/README.md) for deployment details (pm2 + nginx).
 
 ## Security
 
-- Pin exact package versions, commit lockfile
-- No analytics/tracking scripts
-- Strict Content-Security-Policy
-- `signAndSendTransaction` used for all txs
-- Phantom review before mainnet launch
+- Exact dependency versions pinned with committed lockfile
+- Zero analytics, ads, trackers, or database
+- Strict Content-Security-Policy in `app/public/_headers`
+- Secret/API-key redaction in `rpc-proxy` startup and failover logs
+- No private keys or seed phrases ever requested or stored
+- Transactions simulated before requesting wallet signature via `signAndSendTransaction`
+
+## Disclaimer
+
+Solgizz is open-source utility software provided "as is" without warranty under GPL-3.0-only. It does not provide financial, legal, or investment advice. Always test on Devnet and verify transaction prompts in your wallet before signing on Mainnet.
 
 ## License
 
-GPL-3.0-only — see LICENSE file
+[GPL-3.0-only](LICENSE)

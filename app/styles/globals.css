@@ -92,7 +92,7 @@ body {
   }
 }
 
-/* Live status pulsing dot inspired by dmazing.studio */
+/* Live status pulsing dot */
 @keyframes studio-pulse-ring {
   0% {
     opacity: 0.6;
@@ -151,7 +151,7 @@ body {
   outline-offset: 2px;
 }
 
-/* Wallet Adapter button overrides to match Dmazing tactile pill buttons */
+/* Wallet Adapter button overrides to match tactile pill buttons */
 .wallet-adapter-button {
   font-family: var(--font-sans), system-ui, sans-serif !important;
   height: 2.5rem !important;

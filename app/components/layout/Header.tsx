@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useWallet } from '@solana/wallet-adapter-react';
 import { useEffect, useState } from 'react';
 import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 import { getNetworkDisplayName, isMainnet } from '@/config/network';
@@ -12,24 +11,17 @@ const TOP_LINKS = [
   { href: '/tools', label: 'All Tools' },
   { href: '/tools/token-creator', label: 'Token Creator' },
   { href: '/settings', label: 'RPC Settings' },
-  { href: '/advertise', label: 'Sponsors' },
 ];
 
 export function Header() {
   const router = useRouter();
-  const { publicKey } = useWallet();
   const [mounted, setMounted] = useState(false);
-  const [referralCopied, setReferralCopied] = useState(false);
   const networkName = getNetworkDisplayName();
   const mainnet = isMainnet();
 
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  const shortAddress = publicKey
-    ? `${publicKey.toBase58().slice(0, 4)}...${publicKey.toBase58().slice(-4)}`
-    : null;
 
   const isActive = (href: string) => {
     if (href === '/') return router.pathname === '/';
@@ -88,7 +80,7 @@ export function Header() {
           })}
         </nav>
 
-        {/* Right Controls: Referral + Wallet */}
+        {/* Right Controls: Wallet */}
         <div className="flex items-center gap-2.5">
           {!mounted ? (
             <button
@@ -98,26 +90,6 @@ export function Header() {
             >
               Select Wallet
             </button>
-          ) : publicKey ? (
-            <>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(`${window.location.origin}/tools/?ref=${publicKey.toBase58()}`);
-                    setReferralCopied(true);
-                    window.setTimeout(() => setReferralCopied(false), 2200);
-                  } catch {
-                    setReferralCopied(false);
-                  }
-                }}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#E5E5EB] bg-[#F2F2F7] px-3 py-1.5 text-xs font-medium text-[#1C1C1E] transition-colors hover:bg-[#E5E5EB]"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#007AFF]" aria-hidden="true" />
-                <span>{referralCopied ? 'Referral Copied' : `Ref · ${shortAddress}`}</span>
-              </button>
-              <WalletMultiButton />
-            </>
           ) : (
             <WalletMultiButton />
           )}

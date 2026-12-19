@@ -5,57 +5,56 @@ import { useState } from 'react';
 
 interface ToolsPageProps {
   network: string;
-  treasuryAddress: string;
 }
 
 const ALL_TOOLS = [
   // Phase 1
-  { id: 'token-creator', name: 'SPL Token Creator', category: 'Token Launch', description: 'Create SPL tokens with metadata, logo, and optional free authority revokes.', fee: '0.05 SOL', paid: true, phase: 1, href: '/tools/token-creator' },
-  { id: 'vanity-address', name: 'Vanity Token Address', category: 'Token Launch', description: 'Generate token mint address with a custom prefix in your browser.', fee: '+0.02 SOL', paid: true, phase: 1, href: '/tools/vanity-address' },
-  { id: 'revoke-mint', name: 'Revoke Mint Authority', category: 'Token Management', description: 'Permanently fix token supply.', fee: 'Free', paid: false, phase: 1, href: '/tools/revoke-mint' },
-  { id: 'revoke-freeze', name: 'Revoke Freeze Authority', category: 'Token Management', description: 'Remove ability to freeze token accounts.', fee: 'Free', paid: false, phase: 1, href: '/tools/revoke-freeze' },
-  { id: 'make-immutable', name: 'Make Immutable', category: 'Token Management', description: 'Revoke update authority — name and logo never change.', fee: 'Free', paid: false, phase: 1, href: '/tools/make-immutable' },
-  { id: 'update-metadata', name: 'Update Metadata', category: 'Token Management', description: 'Change name, symbol, URI, and links while mutable.', fee: 'Free', paid: false, phase: 1, href: '/tools/update-metadata' },
-  { id: 'burn-tokens', name: 'Burn Tokens', category: 'Token Management', description: 'Reduce supply by burning wallet-held tokens.', fee: 'Free', paid: false, phase: 1, href: '/tools/burn-tokens' },
-  { id: 'token-multisender', name: 'Token Multisender (CSV)', category: 'Distribution', description: 'Airdrop SPL or Token-2022 tokens to up to 5,000 wallets via CSV.', fee: '0.0003 SOL/wallet', paid: true, phase: 1, href: '/tools/token-multisender' },
-  { id: 'close-empty-accounts', name: 'Close Empty Accounts', category: 'Wallet Utilities', description: 'Reclaim rent from empty token accounts.', fee: 'Free', paid: false, phase: 1, href: '/tools/close-empty-accounts' },
-  { id: 'wrap-unwrap-sol', name: 'Wrap / Unwrap SOL', category: 'Wallet Utilities', description: 'Convert between native SOL and wSOL.', fee: 'Free', paid: false, phase: 1, href: '/tools/wrap-unwrap-sol' },
-  { id: 'security-checker', name: 'Token Security Checker', category: 'Research', description: 'Inspect mint authorities, largest accounts, and Token-2022 extensions.', fee: 'Free', paid: false, phase: 1, href: '/tools/security-checker' },
-  { id: 'devnet-mode', name: 'Devnet Mode', category: 'Research', description: 'Test all supported tools on devnet for free.', fee: 'Free', paid: false, phase: 1, href: '/tools/devnet-mode' },
+  { id: 'token-creator', name: 'SPL Token Creator', category: 'Token Launch', description: 'Create SPL tokens with metadata, logo, and optional authority revokes.', status: 'Free', phase: 1, href: '/tools/token-creator' },
+  { id: 'vanity-address', name: 'Vanity Token Address', category: 'Token Launch', description: 'Generate token mint address with a custom prefix in your browser.', status: 'Free', phase: 1, href: '/tools/vanity-address' },
+  { id: 'revoke-mint', name: 'Revoke Mint Authority', category: 'Token Management', description: 'Permanently fix token supply.', status: 'Free', phase: 1, href: '/tools/revoke-mint' },
+  { id: 'revoke-freeze', name: 'Revoke Freeze Authority', category: 'Token Management', description: 'Remove ability to freeze token accounts.', status: 'Free', phase: 1, href: '/tools/revoke-freeze' },
+  { id: 'make-immutable', name: 'Make Immutable', category: 'Token Management', description: 'Revoke update authority — name and logo never change.', status: 'Free', phase: 1, href: '/tools/make-immutable' },
+  { id: 'update-metadata', name: 'Update Metadata', category: 'Token Management', description: 'Change name, symbol, URI, and links while mutable.', status: 'Free', phase: 1, href: '/tools/update-metadata' },
+  { id: 'burn-tokens', name: 'Burn Tokens', category: 'Token Management', description: 'Reduce supply by burning wallet-held tokens.', status: 'Free', phase: 1, href: '/tools/burn-tokens' },
+  { id: 'token-multisender', name: 'Token Multisender (CSV)', category: 'Distribution', description: 'Airdrop SPL or Token-2022 tokens to up to 5,000 wallets via CSV.', status: 'Free', phase: 1, href: '/tools/token-multisender' },
+  { id: 'close-empty-accounts', name: 'Close Empty Accounts', category: 'Wallet Utilities', description: 'Reclaim rent from empty token accounts.', status: 'Free', phase: 1, href: '/tools/close-empty-accounts' },
+  { id: 'wrap-unwrap-sol', name: 'Wrap / Unwrap SOL', category: 'Wallet Utilities', description: 'Convert between native SOL and wSOL.', status: 'Free', phase: 1, href: '/tools/wrap-unwrap-sol' },
+  { id: 'security-checker', name: 'Token Security Checker', category: 'Research', description: 'Inspect mint authorities, largest accounts, and Token-2022 extensions.', status: 'Free', phase: 1, href: '/tools/security-checker' },
+  { id: 'devnet-mode', name: 'Devnet Mode', category: 'Research', description: 'Test all supported tools on devnet for free.', status: 'Free', phase: 1, href: '/tools/devnet-mode' },
 
   // Phase 2
-  { id: 'token2022-creator', name: 'Token-2022 Creator', category: 'Token Launch', description: 'On-mint metadata token with optional non-transferable, interest-bearing, or Launch Pack vanity.', fee: '0.08 SOL', paid: true, phase: 2, href: '/tools/token2022-creator' },
-  { id: 'tax-token-creator', name: 'Tax Token Creator', category: 'Token Launch', description: 'Token-2022 transfer-fee mint with optional Launch Pack vanity address.', fee: '0.08 SOL', paid: true, phase: 2, href: '/tools/tax-token-creator' },
-  { id: 'mint-more', name: 'Mint More Tokens', category: 'Token Management', description: 'Increase supply when the connected wallet holds mint authority.', fee: 'Free', paid: false, phase: 2, href: '/tools/mint-more' },
-  { id: 'freeze-unfreeze', name: 'Freeze / Unfreeze Account', category: 'Token Management', description: 'Freeze or thaw an account when you hold freeze authority.', fee: 'Free', paid: false, phase: 2, href: '/tools/freeze-unfreeze' },
-  { id: 'tax-collector', name: 'Token-2022 Tax Collector', category: 'Token Management', description: 'Withdraw withheld fees when you hold transfer-fee withdraw authority.', fee: 'Free', paid: false, phase: 2, href: '/tools/tax-collector' },
-  { id: 'sol-multisender', name: 'SOL Multisender (CSV)', category: 'Distribution', description: 'Send SOL to up to 5,000 validated wallets from a CSV.', fee: '0.0003 SOL/wallet', paid: true, phase: 2, href: '/tools/sol-multisender' },
-  { id: 'holder-snapshot', name: 'Holder Snapshot', category: 'Distribution', description: 'Export token holder balances and send directly to Holder Airdrop.', fee: 'Free', paid: false, phase: 2, href: '/tools/holder-snapshot' },
-  { id: 'holder-airdrop', name: 'Holder Airdrop', category: 'Distribution', description: 'Distribute tokens using a wallet,amount CSV from holder data.', fee: '0.0003 SOL/wallet', paid: true, phase: 2, href: '/tools/holder-airdrop' },
-  { id: 'vanity-wallet', name: 'Vanity Wallet Generator', category: 'Wallet Utilities', description: 'Not offered because creating and exporting wallet private keys breaks non-custodial rules.', fee: 'Not offered', paid: false, phase: 2, href: '/tools/vanity-wallet' },
-  { id: 'bulk-balance', name: 'Bulk Balance Checker', category: 'Wallet Utilities', description: 'Check SOL balances for a CSV list of public wallet addresses.', fee: 'Free', paid: false, phase: 2, href: '/tools/bulk-balance' },
-  { id: 'wallet-scope', name: 'Wallet Scope', category: 'Wallet Utilities', description: 'View SOL, token accounts, and recent signatures for any wallet.', fee: 'Free', paid: false, phase: 2, href: '/tools/wallet-scope' },
-  { id: 'rent-calculator', name: 'Rent & Fee Calculator', category: 'Research', description: 'Estimate rent for common mint and token account sizes.', fee: 'Free', paid: false, phase: 2, href: '/tools/rent-calculator' },
+  { id: 'token2022-creator', name: 'Token-2022 Creator', category: 'Token Launch', description: 'On-mint metadata token with optional non-transferable, interest-bearing, or vanity mint.', status: 'Free', phase: 2, href: '/tools/token2022-creator' },
+  { id: 'tax-token-creator', name: 'Tax Token Creator', category: 'Token Launch', description: 'Token-2022 transfer-fee mint with optional browser-generated vanity address.', status: 'Free', phase: 2, href: '/tools/tax-token-creator' },
+  { id: 'mint-more', name: 'Mint More Tokens', category: 'Token Management', description: 'Increase supply when the connected wallet holds mint authority.', status: 'Free', phase: 2, href: '/tools/mint-more' },
+  { id: 'freeze-unfreeze', name: 'Freeze / Unfreeze Account', category: 'Token Management', description: 'Freeze or thaw an account when you hold freeze authority.', status: 'Free', phase: 2, href: '/tools/freeze-unfreeze' },
+  { id: 'tax-collector', name: 'Token-2022 Tax Collector', category: 'Token Management', description: 'Withdraw withheld fees when you hold transfer-fee withdraw authority.', status: 'Free', phase: 2, href: '/tools/tax-collector' },
+  { id: 'sol-multisender', name: 'SOL Multisender (CSV)', category: 'Distribution', description: 'Send SOL to up to 5,000 validated wallets from a CSV.', status: 'Free', phase: 2, href: '/tools/sol-multisender' },
+  { id: 'holder-snapshot', name: 'Holder Snapshot', category: 'Distribution', description: 'Export token holder balances and send directly to Holder Airdrop.', status: 'Free', phase: 2, href: '/tools/holder-snapshot' },
+  { id: 'holder-airdrop', name: 'Holder Airdrop', category: 'Distribution', description: 'Distribute tokens using a wallet,amount CSV from holder data.', status: 'Free', phase: 2, href: '/tools/holder-airdrop' },
+  { id: 'vanity-wallet', name: 'Vanity Wallet Generator', category: 'Wallet Utilities', description: 'Not offered because creating and exporting wallet private keys breaks non-custodial rules.', status: 'Not offered', phase: 2, href: '/tools/vanity-wallet' },
+  { id: 'bulk-balance', name: 'Bulk Balance Checker', category: 'Wallet Utilities', description: 'Check SOL balances for a CSV list of public wallet addresses.', status: 'Free', phase: 2, href: '/tools/bulk-balance' },
+  { id: 'wallet-scope', name: 'Wallet Scope', category: 'Wallet Utilities', description: 'View SOL, token accounts, and recent signatures for any wallet.', status: 'Free', phase: 2, href: '/tools/wallet-scope' },
+  { id: 'rent-calculator', name: 'Rent & Fee Calculator', category: 'Research', description: 'Estimate rent for common mint and token account sizes.', status: 'Free', phase: 2, href: '/tools/rent-calculator' },
 
   // Phase 3
-  { id: 'raydium-lp', name: 'Create Raydium CPMM Pool', category: 'Liquidity', description: 'Create and seed an immediately-open constant-product pool.', fee: '0.05 SOL', paid: true, phase: 3, href: '/tools/raydium-lp' },
-  { id: 'meteora-lp', name: 'Create Meteora DLMM Pool', category: 'Liquidity', description: 'Create and seed a Spot position in a new DLMM pool.', fee: '0.05 SOL', paid: true, phase: 3, href: '/tools/meteora-lp' },
-  { id: 'orca-lp', name: 'Create Orca Whirlpool', category: 'Liquidity', description: 'Create a Whirlpool and fund a concentrated-liquidity position.', fee: '0.05 SOL', paid: true, phase: 3, href: '/tools/orca-lp' },
-  { id: 'add-remove-liquidity', name: 'Add / Remove Liquidity', category: 'Liquidity', description: 'Deposit to or withdraw from a Raydium CPMM pool.', fee: 'Free', paid: false, phase: 3, href: '/tools/add-remove-liquidity' },
-  { id: 'burn-lp', name: 'Burn Raydium LP Tokens', category: 'Liquidity', description: 'Permanently burn fungible CPMM LP tokens.', fee: 'Free', paid: false, phase: 3, href: '/tools/burn-lp' },
-  { id: 'lp-fee-claim', name: 'LP Fee Claim', category: 'Liquidity', description: 'Claim available swap fees from Meteora and Orca positions.', fee: 'Free', paid: false, phase: 3, href: '/tools/lp-fee-claim' },
-  { id: 'my-pools', name: 'My Pools', category: 'Liquidity', description: 'View Raydium pools and Meteora/Orca positions held by your wallet.', fee: 'Free', paid: false, phase: 3, href: '/tools/my-pools' },
-  { id: 'swap', name: 'Swap (Jupiter)', category: 'Swap', description: 'Swap through Jupiter when SOL is one side of the pair.', fee: '0.10% SOL side', paid: true, phase: 3, href: '/tools/swap' },
-  { id: 'token-lock', name: 'Token Lock / Vesting', category: 'Liquidity', description: 'Create a non-cancelable Streamflow lock or linear vesting schedule.', fee: '0.1 SOL', paid: true, phase: 3, href: '/tools/token-lock' },
+  { id: 'raydium-lp', name: 'Create Raydium CPMM Pool', category: 'Liquidity', description: 'Create and seed an immediately-open constant-product pool.', status: 'Free', phase: 3, href: '/tools/raydium-lp' },
+  { id: 'meteora-lp', name: 'Create Meteora DLMM Pool', category: 'Liquidity', description: 'Create and seed a Spot position in a new DLMM pool.', status: 'Free', phase: 3, href: '/tools/meteora-lp' },
+  { id: 'orca-lp', name: 'Create Orca Whirlpool', category: 'Liquidity', description: 'Create a Whirlpool and fund a concentrated-liquidity position.', status: 'Free', phase: 3, href: '/tools/orca-lp' },
+  { id: 'add-remove-liquidity', name: 'Add / Remove Liquidity', category: 'Liquidity', description: 'Deposit to or withdraw from a Raydium CPMM pool.', status: 'Free', phase: 3, href: '/tools/add-remove-liquidity' },
+  { id: 'burn-lp', name: 'Burn Raydium LP Tokens', category: 'Liquidity', description: 'Permanently burn fungible CPMM LP tokens.', status: 'Free', phase: 3, href: '/tools/burn-lp' },
+  { id: 'lp-fee-claim', name: 'LP Fee Claim', category: 'Liquidity', description: 'Claim available swap fees from Meteora and Orca positions.', status: 'Free', phase: 3, href: '/tools/lp-fee-claim' },
+  { id: 'my-pools', name: 'My Pools', category: 'Liquidity', description: 'View Raydium pools and Meteora/Orca positions held by your wallet.', status: 'Free', phase: 3, href: '/tools/my-pools' },
+  { id: 'swap', name: 'Swap (Jupiter)', category: 'Swap', description: 'Swap any supported token pair directly through Jupiter with zero added fees.', status: 'Free', phase: 3, href: '/tools/swap' },
+  { id: 'token-lock', name: 'Token Lock / Vesting', category: 'Liquidity', description: 'Create a non-cancelable Streamflow lock or linear vesting schedule.', status: 'Free', phase: 3, href: '/tools/token-lock' },
 
   // Phase 4
-  { id: 'launchpad', name: 'Launchpad Create', category: 'Token Launch', description: 'Create on Pump.fun, Raydium LaunchLab, or letsBONK.fun without bundled buys.', fee: '0.03 SOL', paid: true, phase: 4, href: '/tools/launchpad' },
-  { id: 'creator-fee-claim', name: 'Creator Fee Claim', category: 'Token Launch', description: 'Claim Pump.fun or Raydium LaunchLab creator fees.', fee: 'Free', paid: false, phase: 4, href: '/tools/creator-fee-claim' },
-  { id: 'nft-creator', name: 'NFT Creator', category: 'NFT', description: 'Create Metaplex NFTs with Arweave image and metadata.', fee: '0.02 SOL', paid: true, phase: 4, href: '/tools/nft-creator' },
-  { id: 'nft-burn', name: 'NFT Burn', category: 'NFT', description: 'Burn a wallet-held NFT and recover token-account rent.', fee: 'Free', paid: false, phase: 4, href: '/tools/nft-burn' },
-  { id: 'nft-multisender', name: 'NFT Multisender', category: 'Distribution', description: 'Send up to 100 NFTs to reviewed CSV recipients.', fee: '0.0005 SOL/NFT', paid: true, phase: 4, href: '/tools/nft-multisender' },
-  { id: 'token-incinerator', name: 'Token Incinerator', category: 'Wallet Utilities', description: 'Burn your full SPL balance and reclaim account rent.', fee: 'Free', paid: false, phase: 4, href: '/tools/token-incinerator' },
-  { id: 'claim-center', name: 'Claim Center', category: 'Research', description: 'Close empty accounts, withdraw Token-2022 fees, and claim creator fees.', fee: 'Free', paid: false, phase: 4, href: '/tools/claim-center' },
+  { id: 'launchpad', name: 'Launchpad Create', category: 'Token Launch', description: 'Create on Pump.fun, Raydium LaunchLab, or letsBONK.fun without bundled buys.', status: 'Free', phase: 4, href: '/tools/launchpad' },
+  { id: 'creator-fee-claim', name: 'Creator Fee Claim', category: 'Token Launch', description: 'Claim Pump.fun or Raydium LaunchLab creator fees.', status: 'Free', phase: 4, href: '/tools/creator-fee-claim' },
+  { id: 'nft-creator', name: 'NFT Creator', category: 'NFT', description: 'Create Metaplex NFTs with Arweave image and metadata.', status: 'Free', phase: 4, href: '/tools/nft-creator' },
+  { id: 'nft-burn', name: 'NFT Burn', category: 'NFT', description: 'Burn a wallet-held NFT and recover token-account rent.', status: 'Free', phase: 4, href: '/tools/nft-burn' },
+  { id: 'nft-multisender', name: 'NFT Multisender', category: 'Distribution', description: 'Send up to 100 NFTs to reviewed CSV recipients.', status: 'Free', phase: 4, href: '/tools/nft-multisender' },
+  { id: 'token-incinerator', name: 'Token Incinerator', category: 'Wallet Utilities', description: 'Burn your full SPL balance and reclaim account rent.', status: 'Free', phase: 4, href: '/tools/token-incinerator' },
+  { id: 'claim-center', name: 'Claim Center', category: 'Research', description: 'Close empty accounts, withdraw Token-2022 fees, and claim creator fees.', status: 'Free', phase: 4, href: '/tools/claim-center' },
 ];
 
 const CATEGORIES = [
@@ -71,18 +70,18 @@ const CATEGORIES = [
 
 export default function ToolsIndex({ network }: ToolsPageProps) {
   const isMainnet = network === 'mainnet';
-  const [selectedPhase, setSelectedPhase] = useState<number | 'all'>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [query, setQuery] = useState('');
 
   const normalizedQuery = query.trim().toLowerCase();
   const filteredTools = ALL_TOOLS.filter((tool) => {
-    const phaseMatch = selectedPhase === 'all' || tool.phase === selectedPhase;
+    const categoryMatch = selectedCategory === 'all' || tool.category === selectedCategory;
     const textMatch =
       !normalizedQuery ||
       tool.name.toLowerCase().includes(normalizedQuery) ||
       tool.description.toLowerCase().includes(normalizedQuery) ||
       tool.category.toLowerCase().includes(normalizedQuery);
-    return phaseMatch && textMatch;
+    return categoryMatch && textMatch;
   });
 
   return (
@@ -107,7 +106,7 @@ export default function ToolsIndex({ network }: ToolsPageProps) {
                 All {ALL_TOOLS.length} Tools
               </h1>
               <p className="max-w-2xl text-sm leading-relaxed text-[#48484A] sm:text-base">
-                Every utility runs non-custodially in your browser across Phases 1–4. Pump.fun and letsBONK launches require mainnet; the safe default remains devnet.
+                Every utility runs non-custodially in your browser with zero Solgizz fees. Pump.fun and letsBONK launches require mainnet; the safe default remains devnet.
               </p>
             </div>
 
@@ -126,21 +125,22 @@ export default function ToolsIndex({ network }: ToolsPageProps) {
             </search>
           </div>
 
-          {/* Phase Filter Pills */}
-          <nav aria-label="Phase filter" className="mt-7 flex flex-wrap gap-2">
+          {/* Category Filter Pills */}
+          <nav aria-label="Category filter" className="mt-7 flex flex-wrap gap-2">
             {[
-              { key: 'all' as const, label: 'All Phases', count: ALL_TOOLS.length },
-              { key: 1 as const, label: 'Phase 1 (MVP)', count: ALL_TOOLS.filter((t) => t.phase === 1).length },
-              { key: 2 as const, label: 'Phase 2', count: ALL_TOOLS.filter((t) => t.phase === 2).length },
-              { key: 3 as const, label: 'Phase 3', count: ALL_TOOLS.filter((t) => t.phase === 3).length },
-              { key: 4 as const, label: 'Phase 4', count: ALL_TOOLS.filter((t) => t.phase === 4).length },
+              { key: 'all', label: 'All Categories', count: ALL_TOOLS.length },
+              ...CATEGORIES.map((category) => ({
+                key: category,
+                label: category,
+                count: ALL_TOOLS.filter((t) => t.category === category).length,
+              })),
             ].map(({ key, label, count }) => (
               <button
-                key={String(key)}
+                key={key}
                 type="button"
-                onClick={() => setSelectedPhase(key)}
+                onClick={() => setSelectedCategory(key)}
                 className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors sm:text-sm ${
-                  selectedPhase === key
+                  selectedCategory === key
                     ? 'black-btn-shadow bg-[#1C1C1E] text-white'
                     : 'bg-white text-[#48484A] border border-[#E5E5EB] hover:text-[#1C1C1E]'
                 }`}
@@ -148,7 +148,7 @@ export default function ToolsIndex({ network }: ToolsPageProps) {
                 <span>{label}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-[11px] font-mono ${
-                    selectedPhase === key ? 'bg-white/15 text-white' : 'bg-[#F2F2F7] text-[#48484A]'
+                    selectedCategory === key ? 'bg-white/15 text-white' : 'bg-[#F2F2F7] text-[#48484A]'
                   }`}
                 >
                   {count}
@@ -161,7 +161,7 @@ export default function ToolsIndex({ network }: ToolsPageProps) {
         {/* Categories */}
         {filteredTools.length === 0 ? (
           <div className="dm-bento text-center text-sm text-[#48484A]">
-            No tools matched “{query}”. Try clearing your search or switching phases.
+            No tools matched “{query}”. Try clearing your search or switching categories.
           </div>
         ) : (
           <div className="space-y-8">
@@ -195,14 +195,12 @@ export default function ToolsIndex({ network }: ToolsPageProps) {
                             </h3>
                             <span
                               className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
-                                tool.paid
-                                  ? 'bg-[#1C1C1E] text-white'
-                                  : tool.fee === 'Not offered'
-                                    ? 'bg-[#F2F2F7] text-[#8E8E93]'
-                                    : 'bg-[#009963]/10 text-[#009963]'
+                                tool.status === 'Not offered'
+                                  ? 'bg-[#F2F2F7] text-[#8E8E93]'
+                                  : 'bg-[#009963]/10 text-[#009963]'
                               }`}
                             >
-                              {tool.fee}
+                              {tool.status}
                             </span>
                           </div>
                           <p className="mt-2 text-sm leading-relaxed text-[#48484A]">
@@ -233,7 +231,6 @@ export const getStaticProps: GetStaticProps<ToolsPageProps> = async () => {
   return {
     props: {
       network: process.env.NEXT_PUBLIC_NETWORK || 'devnet',
-      treasuryAddress: process.env.NEXT_PUBLIC_TREASURY_ADDRESS || '',
     },
   };
 };

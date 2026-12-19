@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import type { GetStaticPaths, GetStaticProps } from 'next';
 import { useRouter } from 'next/router';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
@@ -22,62 +23,59 @@ import {
 import { fromWeb3JsPublicKey, toWeb3JsInstruction } from '@metaplex-foundation/umi-web3js-adapters';
 import { fetchMetadataFromSeeds, findMetadataPda, updateV1 } from '@metaplex-foundation/mpl-token-metadata';
 import { getUmi } from '@/lib/metaplex';
-import { getFee } from '@/config/fees';
 import bs58 from 'bs58';
 import { Buffer } from 'buffer';
 import BN from 'bn.js';
 import { Raydium, TxVersion, DEVNET_PROGRAM_ID, CREATE_CPMM_POOL_PROGRAM, CREATE_CPMM_POOL_FEE_ACC } from '@raydium-io/raydium-sdk-v2';
 import { Percent } from '@raydium-io/raydium-sdk-v2';
 import { getNetwork } from '@/config/network';
-import { SponsorSlot } from '@/components/SponsorSlot';
-import { buildFeeInstructions } from '@/lib/fee';
 import { sendAndConfirmWalletTx } from '@/lib/tx';
 import { findVanityMintKeypair } from '@/lib/vanity';
 import { validateRecipientCsv, formatCleanCsv, getSampleCsv, saveSnapshotHandoff, consumeSnapshotHandoff } from '@/lib/csv';
 import { isPhase4Tool, Phase4Tools } from '@/components/tools/Phase4Tools';
 import { ToolInfoSection } from '@/components/tools/ToolInfoSection';
 
-type Tool = { slug: string; name: string; description: string; fee: string };
+type Tool = { slug: string; name: string; description: string; status: string };
 const tools: Tool[] = [
-  { slug: 'vanity-address', name: 'Vanity Token Address', description: 'Find a mint address with a chosen prefix in this browser.', fee: '+0.02 SOL when creating a token' },
-  { slug: 'revoke-mint', name: 'Revoke Mint Authority', description: 'Permanently remove the ability to mint more tokens.', fee: 'Free' },
-  { slug: 'revoke-freeze', name: 'Revoke Freeze Authority', description: 'Permanently remove the ability to freeze token accounts.', fee: 'Free' },
-  { slug: 'make-immutable', name: 'Make Immutable', description: 'Permanently remove the metadata update authority.', fee: 'Free' },
-  { slug: 'update-metadata', name: 'Update Metadata', description: 'Update a token name, symbol, image URI, or description.', fee: 'Free' },
-  { slug: 'burn-tokens', name: 'Burn Tokens', description: 'Burn tokens held by your connected wallet.', fee: 'Free' },
-  { slug: 'token-multisender', name: 'Token Multisender (CSV)', description: 'Validate recipients and distribute SPL or Token-2022 tokens from a CSV.', fee: '0.0003 SOL/wallet' },
-  { slug: 'close-empty-accounts', name: 'Close Empty Accounts', description: 'Close empty token accounts owned by your wallet to recover rent.', fee: 'Free' },
-  { slug: 'wrap-unwrap-sol', name: 'Wrap / Unwrap SOL', description: 'Convert SOL to wrapped SOL or unwrap your wSOL.', fee: 'Free' },
-  { slug: 'security-checker', name: 'Token Security Checker', description: 'Inspect mint authorities and largest token accounts using the selected RPC.', fee: 'Free' },
-  { slug: 'devnet-mode', name: 'Devnet Mode', description: 'Use the configured devnet cluster to try supported tools before mainnet.', fee: 'Free' },
-  { slug: 'mint-more', name: 'Mint More Tokens', description: 'Mint additional tokens when your wallet still holds the mint authority.', fee: 'Free' },
-  { slug: 'freeze-unfreeze', name: 'Freeze / Unfreeze Account', description: 'Freeze or thaw a token account when you hold the mint freeze authority.', fee: 'Free' },
-  { slug: 'rent-calculator', name: 'Rent & Fee Calculator', description: 'Estimate common Solana account rent and transaction fees from the active RPC.', fee: 'Free' },
-  { slug: 'bulk-balance', name: 'Bulk Balance Checker', description: 'Check SOL balances for a CSV list of public wallet addresses.', fee: 'Free' },
-  { slug: 'wallet-scope', name: 'Wallet Scope', description: 'View SOL balance, token accounts and recent signatures for a public address.', fee: 'Free' },
-  { slug: 'holder-snapshot', name: 'Holder Snapshot', description: 'Export token account balances and aggregate them by wallet owner.', fee: 'Free' },
-  { slug: 'sol-multisender', name: 'SOL Multisender (CSV)', description: 'Send SOL to wallet addresses from a validated CSV.', fee: '0.0003 SOL/wallet' },
-  { slug: 'holder-airdrop', name: 'Holder Airdrop', description: 'Send tokens using a wallet,amount CSV exported from holder data.', fee: '0.0003 SOL/wallet' },
-  { slug: 'tax-collector', name: 'Token-2022 Tax Collector', description: 'Withdraw withheld Token-2022 transfer fees when you hold the withdraw authority.', fee: 'Free' },
-  { slug: 'tax-token-creator', name: 'Tax Token Creator', description: 'Create a Token-2022 transfer-fee mint with user-controlled authorities.', fee: '0.08 SOL' },
-  { slug: 'token2022-creator', name: 'Token-2022 Creator', description: 'Create a Token-2022 mint with on-mint metadata and an optional extension.', fee: '0.08 SOL' },
-  { slug: 'vanity-wallet', name: 'Vanity Wallet Generator (not offered)', description: 'This app does not generate wallet private keys.', fee: 'Not offered' },
-  { slug: 'swap', name: 'Swap (Jupiter)', description: 'Swap tokens through Jupiter when SOL is one side of the pair.', fee: '0.10% of SOL side' },
-  { slug: 'raydium-lp', name: 'Create Raydium CPMM Pool', description: 'Create and seed an immediately-open Raydium constant-product pool.', fee: '0.05 SOL' },
-  { slug: 'add-remove-liquidity', name: 'Add / Remove Raydium Liquidity', description: 'Add tokens to, or withdraw liquidity from, a Raydium CPMM pool.', fee: 'Free' },
-  { slug: 'meteora-lp', name: 'Create Meteora DLMM Pool', description: 'Create a Meteora DLMM pool and seed its first liquidity position.', fee: '0.05 SOL' },
-  { slug: 'orca-lp', name: 'Create Orca Whirlpool', description: 'Create an Orca concentrated-liquidity pool and open an initial position.', fee: '0.05 SOL' },
-  { slug: 'burn-lp', name: 'Burn Raydium CPMM LP Tokens', description: 'Permanently burn LP tokens to remove them from circulation.', fee: 'Free' },
-  { slug: 'lp-fee-claim', name: 'Claim LP Fees', description: 'Claim available swap fees from Meteora DLMM and Orca Whirlpool positions.', fee: 'Free' },
-  { slug: 'my-pools', name: 'My Pools', description: 'View Raydium, Meteora, and Orca liquidity positions held by your wallet.', fee: 'Free' },
-  { slug: 'token-lock', name: 'Token Lock / Vesting', description: 'Create a wallet-controlled Streamflow token lock or vesting schedule.', fee: '0.1 SOL' },
-  { slug: 'launchpad', name: 'Launchpad Create', description: 'Create on Pump.fun, Raydium LaunchLab, or letsBONK.fun without bundled buys.', fee: '0.03 SOL' },
-  { slug: 'creator-fee-claim', name: 'Creator Fee Claim', description: 'Claim Pump.fun or LaunchLab creator fees.', fee: 'Free' },
-  { slug: 'nft-creator', name: 'NFT Creator', description: 'Create a Metaplex NFT with Arweave image and metadata.', fee: '0.02 SOL' },
-  { slug: 'nft-burn', name: 'NFT Burn', description: 'Permanently burn an NFT you own and recover account rent.', fee: 'Free' },
-  { slug: 'nft-multisender', name: 'NFT Multisender', description: 'Send NFTs to CSV recipients in reviewed wallet-signed batches.', fee: '0.0005 SOL/NFT' },
-  { slug: 'token-incinerator', name: 'Token Incinerator', description: 'Burn your full SPL balance and close its token account.', fee: 'Free' },
-  { slug: 'claim-center', name: 'Claim Center', description: 'Scan wallet accounts for supported rent and fee claims.', fee: 'Free' },
+  { slug: 'vanity-address', name: 'Vanity Token Address', description: 'Find a mint address with a chosen prefix in this browser.', status: 'Free' },
+  { slug: 'revoke-mint', name: 'Revoke Mint Authority', description: 'Permanently remove the ability to mint more tokens.', status: 'Free' },
+  { slug: 'revoke-freeze', name: 'Revoke Freeze Authority', description: 'Permanently remove the ability to freeze token accounts.', status: 'Free' },
+  { slug: 'make-immutable', name: 'Make Immutable', description: 'Permanently remove the metadata update authority.', status: 'Free' },
+  { slug: 'update-metadata', name: 'Update Metadata', description: 'Update a token name, symbol, image URI, or description.', status: 'Free' },
+  { slug: 'burn-tokens', name: 'Burn Tokens', description: 'Burn tokens held by your connected wallet.', status: 'Free' },
+  { slug: 'token-multisender', name: 'Token Multisender (CSV)', description: 'Validate recipients and distribute SPL or Token-2022 tokens from a CSV.', status: 'Free' },
+  { slug: 'close-empty-accounts', name: 'Close Empty Accounts', description: 'Close empty token accounts owned by your wallet to recover rent.', status: 'Free' },
+  { slug: 'wrap-unwrap-sol', name: 'Wrap / Unwrap SOL', description: 'Convert SOL to wrapped SOL or unwrap your wSOL.', status: 'Free' },
+  { slug: 'security-checker', name: 'Token Security Checker', description: 'Inspect mint authorities and largest token accounts using the selected RPC.', status: 'Free' },
+  { slug: 'devnet-mode', name: 'Devnet Mode', description: 'Use the configured devnet cluster to try supported tools before mainnet.', status: 'Free' },
+  { slug: 'mint-more', name: 'Mint More Tokens', description: 'Mint additional tokens when your wallet still holds the mint authority.', status: 'Free' },
+  { slug: 'freeze-unfreeze', name: 'Freeze / Unfreeze Account', description: 'Freeze or thaw a token account when you hold the mint freeze authority.', status: 'Free' },
+  { slug: 'rent-calculator', name: 'Rent & Fee Calculator', description: 'Estimate common Solana account rent and transaction fees from the active RPC.', status: 'Free' },
+  { slug: 'bulk-balance', name: 'Bulk Balance Checker', description: 'Check SOL balances for a CSV list of public wallet addresses.', status: 'Free' },
+  { slug: 'wallet-scope', name: 'Wallet Scope', description: 'View SOL balance, token accounts and recent signatures for a public address.', status: 'Free' },
+  { slug: 'holder-snapshot', name: 'Holder Snapshot', description: 'Export token account balances and aggregate them by wallet owner.', status: 'Free' },
+  { slug: 'sol-multisender', name: 'SOL Multisender (CSV)', description: 'Send SOL to wallet addresses from a validated CSV.', status: 'Free' },
+  { slug: 'holder-airdrop', name: 'Holder Airdrop', description: 'Send tokens using a wallet,amount CSV exported from holder data.', status: 'Free' },
+  { slug: 'tax-collector', name: 'Token-2022 Tax Collector', description: 'Withdraw withheld Token-2022 transfer fees when you hold the withdraw authority.', status: 'Free' },
+  { slug: 'tax-token-creator', name: 'Tax Token Creator', description: 'Create a Token-2022 transfer-fee mint with user-controlled authorities.', status: 'Free' },
+  { slug: 'token2022-creator', name: 'Token-2022 Creator', description: 'Create a Token-2022 mint with on-mint metadata and an optional extension.', status: 'Free' },
+  { slug: 'vanity-wallet', name: 'Vanity Wallet Generator (not offered)', description: 'This app does not generate wallet private keys.', status: 'Not offered' },
+  { slug: 'swap', name: 'Swap (Jupiter)', description: 'Swap any supported token pair directly through Jupiter with zero added fees.', status: 'Free' },
+  { slug: 'raydium-lp', name: 'Create Raydium CPMM Pool', description: 'Create and seed an immediately-open Raydium constant-product pool.', status: 'Free' },
+  { slug: 'add-remove-liquidity', name: 'Add / Remove Raydium Liquidity', description: 'Add tokens to, or withdraw liquidity from, a Raydium CPMM pool.', status: 'Free' },
+  { slug: 'meteora-lp', name: 'Create Meteora DLMM Pool', description: 'Create a Meteora DLMM pool and seed its first liquidity position.', status: 'Free' },
+  { slug: 'orca-lp', name: 'Create Orca Whirlpool', description: 'Create an Orca concentrated-liquidity pool and open an initial position.', status: 'Free' },
+  { slug: 'burn-lp', name: 'Burn Raydium CPMM LP Tokens', description: 'Permanently burn LP tokens to remove them from circulation.', status: 'Free' },
+  { slug: 'lp-fee-claim', name: 'Claim LP Fees', description: 'Claim available swap fees from Meteora DLMM and Orca Whirlpool positions.', status: 'Free' },
+  { slug: 'my-pools', name: 'My Pools', description: 'View Raydium, Meteora, and Orca liquidity positions held by your wallet.', status: 'Free' },
+  { slug: 'token-lock', name: 'Token Lock / Vesting', description: 'Create a wallet-controlled Streamflow token lock or vesting schedule.', status: 'Free' },
+  { slug: 'launchpad', name: 'Launchpad Create', description: 'Create on Pump.fun, Raydium LaunchLab, or letsBONK.fun without bundled buys.', status: 'Free' },
+  { slug: 'creator-fee-claim', name: 'Creator Fee Claim', description: 'Claim Pump.fun or LaunchLab creator fees.', status: 'Free' },
+  { slug: 'nft-creator', name: 'NFT Creator', description: 'Create a Metaplex NFT with Arweave image and metadata.', status: 'Free' },
+  { slug: 'nft-burn', name: 'NFT Burn', description: 'Permanently burn an NFT you own and recover account rent.', status: 'Free' },
+  { slug: 'nft-multisender', name: 'NFT Multisender', description: 'Send NFTs to CSV recipients in reviewed wallet-signed batches.', status: 'Free' },
+  { slug: 'token-incinerator', name: 'Token Incinerator', description: 'Burn your full SPL balance and close its token account.', status: 'Free' },
+  { slug: 'claim-center', name: 'Claim Center', description: 'Scan wallet accounts for supported rent and fee claims.', status: 'Free' },
 ];
 
 export default function ToolPage({ slug }: { slug: string }) {
@@ -131,6 +129,8 @@ function ExistingToolPage({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setMintText('');
+    setTokenProgram('spl');
     setSnapshotAirdropCsv('');
     setResultsCsv('');
     setStatus('');
@@ -157,11 +157,11 @@ function ExistingToolPage({ slug }: { slug: string }) {
   async function findLaunchPackMint() {
     setLaunchPackSearching(true);
     setLaunchPackKeypair(null);
-    setStatus('Searching locally in this browser for your Launch Pack vanity mint…');
+    setStatus('Searching locally in this browser for your vanity mint…');
     try {
       const candidate = await findVanityMintKeypair(launchPackPrefix);
       setLaunchPackKeypair(candidate);
-      setStatus(`Launch Pack vanity mint found: ${candidate.publicKey.toBase58()} (included in 0.08 SOL Launch Pack).`);
+      setStatus(`Vanity mint found: ${candidate.publicKey.toBase58()} (free).`);
     } catch (e) {
       setStatus(e instanceof Error ? e.message : 'Vanity search failed.');
     } finally {
@@ -181,7 +181,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     if (slug === 'vanity-address') {
       const prefix = vanityPrefix.trim();
       if (!/^[1-9A-HJ-NP-Za-km-z]{1,2}$/.test(prefix)) { setStatus('Enter a 1 or 2 character base58 prefix.'); return; }
-      window.location.href = `/tools/token-creator/?vanityPrefix=${encodeURIComponent(prefix)}`;
+      void router.push(`/tools/token-creator/?vanityPrefix=${encodeURIComponent(prefix)}`);
       return;
     }
     if (slug === 'security-checker') {
@@ -211,7 +211,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     if (slug === 'bulk-balance') {
       try {
         const parsed = Papa.parse<string[]>(csv.trim(), { skipEmptyLines: true });
-        const rows = parsed.data.map((row) => row[0]?.trim()).filter((value) => !!value && value.toLowerCase() !== 'wallet');
+        const rows = parsed.data.map((row) => row[0]?.trim()).filter((value) => !!value && !['wallet', 'address'].includes(value.toLowerCase()));
         if (parsed.errors.length || !rows.length || rows.length > 500) throw new Error('Paste a CSV with up to 500 wallet addresses, one per row.');
         const owners = rows.map((address, i) => { try { const key = new PublicKey(address); if (!PublicKey.isOnCurve(key.toBytes())) throw new Error(); return key; } catch { throw new Error(`Invalid wallet address on row ${i + 1}.`); } });
         const unique = [...new Map(owners.map((key) => [key.toBase58(), key])).values()];
@@ -322,7 +322,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
           signature = await submit([createCloseAccountInstruction(ata, wallet.publicKey, wallet.publicKey)], 'Unwrap all wSOL');
         }
       } else if (slug === 'close-empty-accounts') {
-        const program = (mintText.trim().toLowerCase() === 'token-2022') ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
+        const program = tokenProgram === 'token-2022' ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
         const accounts = await connection.getTokenAccountsByOwner(wallet.publicKey, { programId: program });
         const empty: PublicKey[] = [];
         for (const item of accounts.value) {
@@ -398,7 +398,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
         const mintInfo = await getMint(connection, mint, 'confirmed', program);
         const feeConfig = getTransferFeeConfig(mintInfo);
         if (!feeConfig) throw new Error('This mint has no Token-2022 transfer fee configuration.');
-        if (!feeConfig.withdrawWithheldAuthority.equals(wallet.publicKey)) throw new Error('Connected wallet is not the transfer-fee withdraw authority.');
+        if (!feeConfig.withdrawWithheldAuthority?.equals(wallet.publicKey)) throw new Error('Connected wallet is not the transfer-fee withdraw authority.');
         const destination = await getAssociatedTokenAddress(mint, wallet.publicKey, false, program);
         const destinationInfo = await connection.getAccountInfo(destination, 'confirmed');
         const ataIx = destinationInfo ? [] : [createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, destination, wallet.publicKey, mint, program)];
@@ -427,7 +427,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
         if (initialSupply <= 0n) throw new Error('Enter an initial supply greater than zero.');
         const maxFeeRaw = parseUnits(maxTransferFee, decimalCount);
         if (maxFeeRaw <= 0n) throw new Error('Maximum transfer fee must be greater than zero.');
-        if (launchPackPrefix.trim() && !launchPackKeypair) throw new Error('Find your Launch Pack vanity mint address first, or clear the prefix.');
+        if (launchPackPrefix.trim() && !launchPackKeypair) throw new Error('Find your vanity mint address first, or clear the prefix.');
         const newMint = launchPackKeypair || Keypair.generate();
         const mintSpace = getMintLen([ExtensionType.TransferFeeConfig]);
         const accountSpace = getAccountLen([ExtensionType.TransferFeeAmount, ExtensionType.ImmutableOwner]);
@@ -443,7 +443,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
           createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, destination, wallet.publicKey, newMint.publicKey, TOKEN_2022_PROGRAM_ID),
           createMintToInstruction(newMint.publicKey, destination, wallet.publicKey, initialSupply, [], TOKEN_2022_PROGRAM_ID),
         ];
-        signature = await submit(ix, `Create Token-2022 transfer-fee mint ${newMint.publicKey.toBase58()} and mint ${amount} tokens to your wallet${launchPackKeypair ? ' (Launch Pack: vanity included)' : ''}`, { feeLamports: getFee('TAX_TOKEN_CREATOR'), rentLamports: mintRent + accountRent, partialSigners: [newMint] });
+        signature = await submit(ix, `Create Token-2022 transfer-fee mint ${newMint.publicKey.toBase58()} and mint ${amount} tokens to your wallet${launchPackKeypair ? ' (vanity mint)' : ''}`, { rentLamports: mintRent + accountRent, partialSigners: [newMint] });
         setLaunchPackKeypair(null);
       } else if (slug === 'token2022-creator') {
         const decimalCount = Number(decimals);
@@ -454,7 +454,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
         if (initialSupply < 0n) throw new Error('Initial supply cannot be negative.');
         const rate = Number(interestRate);
         if (extensionMode === 'interest-bearing' && (!Number.isInteger(rate) || rate < -10000 || rate > 10000)) throw new Error('Interest rate must be an integer from -10000 to 10000 basis points.');
-        if (launchPackPrefix.trim() && !launchPackKeypair) throw new Error('Find your Launch Pack vanity mint address first, or clear the prefix.');
+        if (launchPackPrefix.trim() && !launchPackKeypair) throw new Error('Find your vanity mint address first, or clear the prefix.');
         const newMint = launchPackKeypair || Keypair.generate();
         const extensions = [ExtensionType.MetadataPointer, ExtensionType.TokenMetadata];
         if (extensionMode === 'non-transferable') extensions.push(ExtensionType.NonTransferable);
@@ -476,7 +476,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
           ...(initialSupply > 0n ? [createMintToInstruction(newMint.publicKey, destination, wallet.publicKey, initialSupply, [], TOKEN_2022_PROGRAM_ID)] : []),
         ];
         const feature = extensionMode === 'basic' ? 'metadata pointer' : extensionMode;
-        signature = await submit(ix, `Create Token-2022 ${feature} mint ${newMint.publicKey.toBase58()}${initialSupply > 0n ? ` and mint ${amount} tokens to your wallet` : ''}${launchPackKeypair ? ' (Launch Pack: vanity included)' : ''}`, { feeLamports: getFee('TOKEN2022_CREATOR'), rentLamports: mintRent + (initialSupply > 0n ? accountRent : 0), partialSigners: [newMint] });
+        signature = await submit(ix, `Create Token-2022 ${feature} mint ${newMint.publicKey.toBase58()}${initialSupply > 0n ? ` and mint ${amount} tokens to your wallet` : ''}${launchPackKeypair ? ' (vanity mint)' : ''}`, { rentLamports: mintRent + (initialSupply > 0n ? accountRent : 0), partialSigners: [newMint] });
         setLaunchPackKeypair(null);
       }
       setStatus(`Confirmed: ${signature}`);
@@ -540,7 +540,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     let signatures: string[] = [];
     try {
       const saved = JSON.parse(localStorage.getItem(progressKey) || 'null');
-      if (saved?.mint === mint.toBase58() && saved?.csv === csv.trim()) {
+      if (saved?.mint === mint.toBase58() && saved?.csv === csv.trim() && Boolean(saved?.grossUpTransferFee) === grossUpTransferFee) {
         initialCompleted = Math.min(Number(saved.completed) || 0, recipients.length);
         signatures = Array.isArray(saved.signatures) ? saved.signatures : [];
       }
@@ -553,9 +553,6 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const totalNetDelivered = transferPlan.slice(initialCompleted).reduce((sum, item) => sum + item.net, 0n);
     if (totalToSend > sourceAccount.amount) throw new Error(`Your token balance is insufficient. Need ${formatUnits(totalToSend.toString(), mintInfo.decimals)} tokens (including transfer fees if grossed up).`);
 
-    const treasury = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-    if (!treasury) throw new Error('Treasury address is not configured.');
-    const treasuryKey = new PublicKey(treasury);
     const BATCH_SIZE = 8;
     const WAVE_TX_LIMIT = 20;
 
@@ -572,12 +569,11 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const totalBatches = Math.ceil(remainingCount / BATCH_SIZE);
     const rentPerAta = await connection.getMinimumBalanceForRentExemption(getAccountLenForMint(mintInfo));
     const rent = (newAccounts * rentPerAta) / LAMPORTS_PER_SOL;
-    const appFee = remainingCount * 0.0003;
     const networkFee = totalBatches * 0.000005;
     const taxNote = activeTransferFee
       ? `\nToken-2022 transfer fee (${(activeTransferFee.transferFeeBasisPoints / 100).toFixed(2)}%): ${formatUnits(totalTaxFee.toString(), mintInfo.decimals)} withheld; recipients receive ~${formatUnits(totalNetDelivered.toString(), mintInfo.decimals)} total (${grossUpTransferFee ? 'gross-up enabled' : 'deducted from sent amount'})`
       : '';
-    const summary = `Send ${remainingCount} remaining token transfers in ${totalBatches} transaction(s)${initialCompleted ? ` (resuming after ${initialCompleted} confirmed recipients)` : ''}.${taxNote}\nSolgizz fee: ${appFee.toFixed(4)} SOL\nEstimated network fee: ~${networkFee.toFixed(6)} SOL\nEstimated rent for ${newAccounts} new token accounts: ~${rent.toFixed(4)} SOL\nBatches are signed in waves of up to ${WAVE_TX_LIMIT} transactions to prevent blockhash expiry.`;
+    const summary = `Send ${remainingCount} remaining token transfers in ${totalBatches} transaction(s)${initialCompleted ? ` (resuming after ${initialCompleted} confirmed recipients)` : ''}.${taxNote}\nPlatform fee: Free (0 SOL)\nEstimated network fee: ~${networkFee.toFixed(6)} SOL\nEstimated rent for ${newAccounts} new token accounts: ~${rent.toFixed(4)} SOL\nBatches are signed in waves of up to ${WAVE_TX_LIMIT} transactions to prevent blockhash expiry.`;
     if (!window.confirm(summary)) throw new Error('Transaction cancelled.');
 
     let completed = initialCompleted;
@@ -600,7 +596,6 @@ function ExistingToolPage({ slug }: { slug: string }) {
             tx.add(createTransferCheckedInstruction(source, mint, destination, wallet.publicKey, plan.sent, mintInfo.decimals, [], programId));
           }
         }
-        tx.add(...buildFeeInstructions(wallet.publicKey, treasuryKey, (end - start) * getFee('TOKEN_MULTISENDER_PER_WALLET')));
         tx.feePayer = wallet.publicKey;
         tx.recentBlockhash = latest.blockhash;
         waveTxs.push(tx);
@@ -614,7 +609,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
         if (confirmation.value.err) throw new Error(`Batch failed: ${signature}`);
         signatures.push(signature);
         completed += waveCounts[i];
-        localStorage.setItem(progressKey, JSON.stringify({ mint: mint.toBase58(), csv: csv.trim(), completed, signatures }));
+        localStorage.setItem(progressKey, JSON.stringify({ mint: mint.toBase58(), csv: csv.trim(), grossUpTransferFee, completed, signatures }));
         setStatus(`Confirmed ${completed}/${recipients.length} recipients. ${signature}`);
       }
     }
@@ -632,7 +627,6 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const inputMint = parseMintField(mintText);
     const outputMint = parseMintField(outputMintText);
     if (inputMint.equals(outputMint)) throw new Error('Choose two different token mints.');
-    if (!inputMint.equals(NATIVE_MINT) && !outputMint.equals(NATIVE_MINT)) throw new Error('The current Solgizz swap fee is charged in SOL. SOL must be one side of the swap.');
     const slip = Number(slippageBps);
     if (!Number.isInteger(slip) || slip < 1 || slip > 3000) throw new Error('Slippage must be 1–3000 basis points.');
     const fetchMint = async (mintAddress: PublicKey) => {
@@ -669,12 +663,6 @@ function ExistingToolPage({ slug }: { slug: string }) {
       ...(build.otherInstructions || []).map(toInstruction),
     ];
     const outputRaw = BigInt(build.outAmount);
-    const solSideAmount = inputMint.equals(NATIVE_MINT) ? inAmount : outputRaw;
-    const solgizzFee = (solSideAmount * BigInt(getFee('JUPITER_SWAP_FEE_BPS')) + 9999n) / 10000n;
-    if (solgizzFee <= 0n || solgizzFee > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Swap fee is outside the supported range.');
-    const treasuryAddress = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-    if (!treasuryAddress) throw new Error('Treasury address is not configured. No transaction was sent.');
-    instructions.push(...buildFeeInstructions(wallet.publicKey, new PublicKey(treasuryAddress), Number(solgizzFee)));
 
     let estimatedRent = 0;
     for (const setup of build.setupInstructions || []) {
@@ -687,7 +675,8 @@ function ExistingToolPage({ slug }: { slug: string }) {
       estimatedRent += await connection.getMinimumBalanceForRentExemption(accountLen);
     }
 
-    const blockhash = bs58.encode(Uint8Array.from(build.blockhashWithMetadata.blockhash));
+    const rawBlockhash = build.blockhashWithMetadata.blockhash;
+    const blockhash = typeof rawBlockhash === 'string' ? rawBlockhash : bs58.encode(Uint8Array.from(rawBlockhash));
     const lastValidBlockHeight = Number(build.blockhashWithMetadata.lastValidBlockHeight);
     const message = new TransactionMessage({ payerKey: wallet.publicKey, recentBlockhash: blockhash, instructions }).compileToV0Message(lookupTables);
     const networkFee = await connection.getFeeForMessage(message, 'confirmed');
@@ -701,7 +690,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const outputText = `${formatAmount(outputRaw, outputInfo.decimals)} (minimum ${formatAmount(minimumOut, outputInfo.decimals)})`;
     const route = (build.routePlan || []).map((hop: any) => hop.swapInfo?.label).filter(Boolean).join(' → ') || 'Jupiter route';
     const impact = Number(build.priceImpactPct || 0) * 100;
-    const summary = `Swap ${amount} ${inputMint.equals(NATIVE_MINT) ? 'SOL' : inputMint.toBase58()} for about ${outputText} ${outputMint.equals(NATIVE_MINT) ? 'SOL' : outputMint.toBase58()}\nRoute: ${route}\nPrice impact: ${impact.toFixed(3)}%\nSlippage limit: ${(Number(build.slippageBps ?? slip) / 100).toFixed(2)}%\nSolgizz fee: ${(Number(solgizzFee) / LAMPORTS_PER_SOL).toFixed(9)} SOL (0.10% of SOL side)\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated account rent: ${(estimatedRent / LAMPORTS_PER_SOL).toFixed(6)} SOL\nJupiter route: Metis on-chain router`;
+    const summary = `Swap ${amount} ${inputMint.equals(NATIVE_MINT) ? 'SOL' : inputMint.toBase58()} for about ${outputText} ${outputMint.equals(NATIVE_MINT) ? 'SOL' : outputMint.toBase58()}\nRoute: ${route}\nPrice impact: ${impact.toFixed(3)}%\nSlippage limit: ${(Number(build.slippageBps ?? slip) / 100).toFixed(2)}%\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated account rent: ${(estimatedRent / LAMPORTS_PER_SOL).toFixed(6)} SOL\nJupiter route: Metis on-chain router`;
     if (!window.confirm(summary)) throw new Error('Swap cancelled.');
     const transaction = new VersionedTransaction(message);
     const signature = await sendAndConfirmWalletTx(wallet, connection, transaction, { blockhash, lastValidBlockHeight });
@@ -751,10 +740,6 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const mintB = { address: mintBAddress.toBase58(), decimals: mintInfoB.decimals, programId: mintAccountB.owner.toBase58() };
     const programId = network === 'devnet' ? DEVNET_PROGRAM_ID.CREATE_CPMM_POOL_PROGRAM : CREATE_CPMM_POOL_PROGRAM;
     const poolFeeAccount = network === 'devnet' ? DEVNET_PROGRAM_ID.CREATE_CPMM_POOL_FEE_ACC : CREATE_CPMM_POOL_FEE_ACC;
-    const treasuryText = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-    if (!treasuryText) throw new Error('Treasury address is not configured. No transaction was sent.');
-    const solgizzFee = getFee('RAYDIUM_LP_CREATE');
-    const feeInstructions = buildFeeInstructions(wallet.publicKey, new PublicKey(treasuryText), solgizzFee);
     setStatus('Building CPMM pool transaction…');
     const pool = await raydium.cpmm.createPool({
       programId,
@@ -771,9 +756,6 @@ function ExistingToolPage({ slug }: { slug: string }) {
       computeBudgetConfig: { units: 600_000, microLamports: 100_000 },
       addSupportMintExt: true,
     });
-    pool.builder.addInstruction({ instructions: [], endInstructions: feeInstructions, signers: [], instructionTypes: [], endInstructionTypes: feeInstructions.map(() => 'SolgizzFee') });
-    const lastEndInstruction = pool.builder.AllTxData.endInstructions.slice(-1)[0];
-    if (!lastEndInstruction || !lastEndInstruction.programId.equals(SystemProgram.programId) || !lastEndInstruction.keys[1]?.pubkey.equals(new PublicKey(treasuryText))) throw new Error('Could not verify the treasury fee as the final transaction instruction. No transaction was sent.');
     const latest = await connection.getLatestBlockhash('confirmed');
     const finalBuild = await pool.builder.buildV0({ extInfo: pool.extInfo, lookupTableAddress: pool.buildProps?.lookupTableAddress, recentBlockhash: latest.blockhash });
     const tx = finalBuild.transaction;
@@ -787,7 +769,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const poolRentEstimate = Math.round(0.04 * LAMPORTS_PER_SOL) + extraAtaRent + lpAtaRent;
     const raydiumCreateFee = BigInt(feeConfig.createPoolFee || '0');
     const feeRatePercent = (Number(feeConfig.tradeFeeRate) / 10000).toFixed(2);
-    const summary = `Create a Raydium CPMM pool and deposit ${amount} tokens from mint A plus ${amountB} tokens from mint B. The pool opens immediately.\nInitial price is set by the deposit ratio.\nRaydium pool fee tier: ${feeRatePercent}%\nRaydium one-time pool creation fee: ${(Number(raydiumCreateFee) / LAMPORTS_PER_SOL).toFixed(4)} SOL\nSolgizz fee: ${(solgizzFee / LAMPORTS_PER_SOL).toFixed(4)} SOL\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated pool and token-account rent: ${(poolRentEstimate / LAMPORTS_PER_SOL).toFixed(6)} SOL (pool-account portion is approximate)\nCluster: ${network}`;
+    const summary = `Create a Raydium CPMM pool and deposit ${amount} tokens from mint A plus ${amountB} tokens from mint B. The pool opens immediately.\nInitial price is set by the deposit ratio.\nRaydium pool fee tier: ${feeRatePercent}%\nRaydium one-time pool creation fee: ${(Number(raydiumCreateFee) / LAMPORTS_PER_SOL).toFixed(4)} SOL\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated pool and token-account rent: ${(poolRentEstimate / LAMPORTS_PER_SOL).toFixed(6)} SOL (pool-account portion is approximate)\nCluster: ${network}`;
     setStatus('Simulating pool creation…');
     const simulation = await connection.simulateTransaction(tx);
     if (simulation.value.err) throw new Error(`Raydium simulation failed: ${JSON.stringify(simulation.value.err)}${simulation.value.logs?.length ? `\n${simulation.value.logs.slice(-4).join('\n')}` : ''}`);
@@ -893,11 +875,9 @@ function ExistingToolPage({ slug }: { slug: string }) {
   async function sendRaydiumLiquidityTx(tx: VersionedTransaction, latest: { blockhash: string; lastValidBlockHeight: number }, summary: string, rentLamports: number, resultLabel: string) {
     if (!wallet.publicKey || (!wallet.sendTransaction && !wallet.signTransaction)) throw new Error('Connect a signing wallet first.');
     const networkFee = await connection.getFeeForMessage(tx.message, 'confirmed');
-    const fullSummary = `${summary}\nSolgizz fee: 0 SOL (free tool)\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated rent for missing token accounts: ${(rentLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL\nCluster: ${getNetwork()}`;
+    const fullSummary = `${summary}\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated rent for missing token accounts: ${(rentLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL\nCluster: ${getNetwork()}`;
     setStatus('Simulating Raydium liquidity transaction…');
-    const simulation = tx instanceof VersionedTransaction
-      ? await connection.simulateTransaction(tx, { sigVerify: false, commitment: 'confirmed' })
-      : await connection.simulateTransaction(tx);
+    const simulation = await connection.simulateTransaction(tx, { sigVerify: false, commitment: 'confirmed' });
     if (simulation.value.err) throw new Error(`Raydium simulation failed: ${JSON.stringify(simulation.value.err)}${simulation.value.logs?.length ? `\n${simulation.value.logs.slice(-4).join('\n')}` : ''}`);
     if (!window.confirm(fullSummary)) throw new Error('Transaction cancelled.');
     const signature = await sendAndConfirmWalletTx(wallet, connection, tx, latest);
@@ -976,10 +956,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
       connection.getFeeForMessage(createTx.compileMessage(), 'confirmed'),
       connection.getMinimumBalanceForRentExemption(8_192),
     ]);
-    const fee = getFee('METEORA_LP_CREATE');
-    const treasury = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-    if (!treasury) throw new Error('Treasury address is not configured. No transaction was sent.');
-    if (!window.confirm(`Create a Meteora DLMM pool and then seed an initial position.\nPool address: ${pairAddress.toBase58()}\nInitial price: ${humanPrice} Token B per Token A\nBin step: ${step} bps · swap fee: ${feeBps} bps\nInitial deposits: ${amount} Token A and ${amountB} Token B\nSolgizz fee: ${(fee / LAMPORTS_PER_SOL).toFixed(4)} SOL, added to the final seed transaction\nEstimated first-step network fee: ${((createFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated pool account rent: ${(createRent / LAMPORTS_PER_SOL).toFixed(6)} SOL (approximate)\nCluster: ${network}. The pool transaction happens first; if seeding then fails, the new empty pool remains and no Solgizz fee is charged.`)) throw new Error('Pool creation cancelled.');
+    if (!window.confirm(`Create a Meteora DLMM pool and then seed an initial position.\nPool address: ${pairAddress.toBase58()}\nInitial price: ${humanPrice} Token B per Token A\nBin step: ${step} bps · swap fee: ${feeBps} bps\nInitial deposits: ${amount} Token A and ${amountB} Token B\nPlatform fee: Free (0 SOL)\nEstimated first-step network fee: ${((createFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated pool account rent: ${(createRent / LAMPORTS_PER_SOL).toFixed(6)} SOL (approximate)\nCluster: ${network}. The pool transaction happens first; if seeding then fails, the new empty pool remains and you can add liquidity later.`)) throw new Error('Pool creation cancelled.');
     await simulateAndSendLegacy(createTx, [], `Create Meteora DLMM pool ${pairAddress.toBase58()}`, 0, latestCreate);
     setStatus('Pool created. Preparing the initial liquidity position…');
     const dlmm = await DLMM.create(connection, pairAddress, { cluster });
@@ -993,14 +970,10 @@ function ExistingToolPage({ slug }: { slug: string }) {
       slippage: 0.5,
     });
     const rentEstimate = await connection.getMinimumBalanceForRentExemption(8_112);
-    const feeInstructions = buildFeeInstructions(wallet.publicKey, new PublicKey(treasury), fee);
-    seedTx.add(...feeInstructions);
-    const lastIx = seedTx.instructions[seedTx.instructions.length - 1];
-    if (!lastIx.programId.equals(SystemProgram.programId) || !lastIx.keys[0]?.pubkey.equals(wallet.publicKey) || !lastIx.keys[1]?.pubkey.equals(new PublicKey(treasury))) throw new Error('Could not verify the treasury fee as the final seed instruction. No seed transaction was sent.');
     const latestSeed = await connection.getLatestBlockhash('confirmed');
     seedTx.feePayer = wallet.publicKey;
     seedTx.recentBlockhash = latestSeed.blockhash;
-    await simulateAndSendLegacy(seedTx, [seedKeypair], `Seed pool ${pairAddress.toBase58()} with initial liquidity. Solgizz fee: ${(fee / LAMPORTS_PER_SOL).toFixed(4)} SOL.`, rentEstimate, latestSeed);
+    await simulateAndSendLegacy(seedTx, [seedKeypair], `Seed pool ${pairAddress.toBase58()} with initial liquidity. Platform fee: Free (0 SOL).`, rentEstimate, latestSeed);
     setStatus(`Meteora DLMM pool created and seeded.\nPool: ${pairAddress.toBase58()}\nInitial price: ${humanPrice} Token B per Token A\nPosition: ${seedKeypair.publicKey.toBase58()}\nCheck your wallet for both transaction signatures.`);
   }
 
@@ -1077,24 +1050,11 @@ function ExistingToolPage({ slug }: { slug: string }) {
       positionMint.publicKey,
       TOKEN_PROGRAM_ID,
     );
-    const solgizzFee = getFee('ORCA_LP_CREATE');
-    const treasury = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-    if (!treasury) throw new Error('Treasury address is not configured. No seed transaction was sent.');
-    const feeInstructions = buildFeeInstructions(wallet.publicKey, new PublicKey(treasury), solgizzFee);
-    position.tx.addInstruction({ instructions: feeInstructions, cleanupInstructions: [], signers: [] });
     const latestSeed = await connection.getLatestBlockhash('confirmed');
     const seedPayload = await position.tx.build({ maxSupportedTransactionVersion: 0, latestBlockhash: latestSeed, blockhashCommitment: 'confirmed', computeBudgetOption: { type: 'auto' } });
     const seedTx = seedPayload.transaction;
-    const lookupTables = seedTx instanceof VersionedTransaction
-      ? (await Promise.all(seedTx.message.addressTableLookups.map(async ({ accountKey }) => (await connection.getAddressLookupTable(accountKey)).value))).filter((value): value is AddressLookupTableAccount => Boolean(value))
-      : [];
-    const instructions = seedTx instanceof VersionedTransaction
-      ? TransactionMessage.decompile(seedTx.message, { addressLookupTableAccounts: lookupTables }).instructions
-      : seedTx.instructions;
-    const lastSeedInstruction = instructions[instructions.length - 1];
-    if (!lastSeedInstruction?.programId.equals(SystemProgram.programId) || !lastSeedInstruction.keys[0]?.pubkey.equals(wallet.publicKey) || !lastSeedInstruction.keys[1]?.pubkey.equals(new PublicKey(treasury))) throw new Error('Could not verify the treasury fee as the final Orca seed instruction. No seed transaction was sent.');
     const minimumRent = await connection.getMinimumBalanceForRentExemption(1_000);
-    await simulateAndSendAny(seedTx, [...seedPayload.signers, positionMint] as Keypair[], `Seed the new Orca position with up to ${amount} Token A and ${amountB} Token B. Range: ticks ${tickLower} to ${tickUpper}. Solgizz fee: ${(solgizzFee / LAMPORTS_PER_SOL).toFixed(4)} SOL.`, minimumRent, latestSeed);
+    await simulateAndSendAny(seedTx, [...seedPayload.signers, positionMint] as Keypair[], `Seed the new Orca position with up to ${amount} Token A and ${amountB} Token B. Range: ticks ${tickLower} to ${tickUpper}. Platform fee: Free (0 SOL).`, minimumRent, latestSeed);
     setStatus(`Orca Whirlpool created and seeded.\nPool: ${create.poolKey.toBase58()}\nPosition NFT mint: ${positionMint.publicKey.toBase58()}\nRange: ticks ${tickLower} to ${tickUpper}\nYour wallet signed both transactions.`);
   }
 
@@ -1164,7 +1124,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     for (const item of transactions) {
       const latest = item.latest ?? await connection.getLatestBlockhash('confirmed');
       if (item.tx instanceof Transaction) { item.tx.feePayer = wallet.publicKey; item.tx.recentBlockhash = latest.blockhash; }
-      const signature = await simulateAndSendAny(item.tx, item.signers, `${item.label}. No Solgizz fee.`, 0, latest);
+      const signature = await simulateAndSendAny(item.tx, item.signers, `${item.label}. Platform fee: Free (0 SOL).`, 0, latest);
       signatures.push(signature);
     }
     setStatus(`Fee collection transactions confirmed: ${signatures.length}\n${signatures.join('\n')}\n\nRaydium CPMM LP fees are automatically reflected in pool reserves and are realized when LP tokens are redeemed.`);
@@ -1211,16 +1171,11 @@ function ExistingToolPage({ slug }: { slug: string }) {
       sender: { publicKey: wallet.publicKey }, isNative: false, feePayer: wallet.publicKey,
       computeLimit: 600_000, computePrice: 0,
     });
-    const treasury = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-    if (!treasury) throw new Error('Treasury address is not configured. No lock transaction was sent.');
-    const solgizzFee = getFee('TOKEN_LOCK_CREATE');
-    const feeIx = SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: new PublicKey(treasury), lamports: solgizzFee });
     const latest = await connection.getLatestBlockhash('confirmed');
-    const instructions = [...prepared.ixs, feeIx];
-    const tx = new VersionedTransaction(new TransactionMessage({ payerKey: wallet.publicKey, recentBlockhash: latest.blockhash, instructions }).compileToV0Message());
+    const tx = new VersionedTransaction(new TransactionMessage({ payerKey: wallet.publicKey, recentBlockhash: latest.blockhash, instructions: prepared.ixs }).compileToV0Message());
     const rentEstimate = (await connection.getMinimumBalanceForRentExemption(1_104)) + (2 * tokenAccountRent);
     const metadataSigner = prepared.metadata ? Keypair.fromSecretKey(prepared.metadata.secretKey) : undefined;
-    await simulateAndSendAny(tx, metadataSigner ? [metadataSigner] : [], `Create a Streamflow ${lockMode === 'lock' ? 'time lock' : 'vesting schedule'} for ${amount} tokens to ${recipient.toBase58()}.\nStreamflow creation fee: ${fees.creationFeeSol ?? 0} SOL; Streamflow fee: ${streamflowFee.toFixed(3)}%\nSolgizz fee: ${(solgizzFee / LAMPORTS_PER_SOL).toFixed(4)} SOL (final instruction)\nAll cancel and transfer permissions are disabled.`, rentEstimate, latest);
+    await simulateAndSendAny(tx, metadataSigner ? [metadataSigner] : [], `Create a Streamflow ${lockMode === 'lock' ? 'time lock' : 'vesting schedule'} for ${amount} tokens to ${recipient.toBase58()}.\nStreamflow creation fee: ${fees.creationFeeSol ?? 0} SOL; Streamflow fee: ${streamflowFee.toFixed(3)}%\nPlatform fee: Free (0 SOL)\nAll cancel and transfer permissions are disabled.`, rentEstimate, latest);
     setStatus(`Streamflow ${lockMode === 'lock' ? 'token lock' : 'vesting schedule'} created.\nStream: ${prepared.metadataId}\nMint: ${mint.toBase58()}\nRecipient: ${recipient.toBase58()}\nTransaction confirmed.`);
   }
 
@@ -1235,15 +1190,11 @@ function ExistingToolPage({ slug }: { slug: string }) {
       if (!Number.isSafeInteger(lamports) || lamports <= 0) throw new Error(`Invalid SOL amount for ${row.wallet}.`);
       return { owner: new PublicKey(row.wallet), lamports };
     });
-    const treasuryText = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-    if (!treasuryText) throw new Error('Treasury address is not configured. No transaction was sent.');
-    const treasury = new PublicKey(treasuryText);
     const BATCH_SIZE = 15;
     const WAVE_TX_LIMIT = 20;
     const totalBatches = Math.ceil(recipients.length / BATCH_SIZE);
     const recipientTotal = recipients.reduce((total, row) => total + row.lamports, 0);
-    const feeTotal = recipients.length * getFee('SOL_MULTISENDER_PER_WALLET');
-    const summary = `Send SOL to ${recipients.length} wallets in ${totalBatches} transaction(s)\nRecipient total: ${(recipientTotal / LAMPORTS_PER_SOL).toFixed(9)} SOL\nSolgizz fee: ${(feeTotal / LAMPORTS_PER_SOL).toFixed(4)} SOL\nEstimated network fee: ~${(totalBatches * 0.000005).toFixed(6)} SOL\nEstimated rent: 0 SOL`;
+    const summary = `Send SOL to ${recipients.length} wallets in ${totalBatches} transaction(s)\nRecipient total: ${(recipientTotal / LAMPORTS_PER_SOL).toFixed(9)} SOL\nPlatform fee: Free (0 SOL)\nEstimated network fee: ~${(totalBatches * 0.000005).toFixed(6)} SOL\nEstimated rent: 0 SOL`;
     if (!window.confirm(summary)) throw new Error('Transaction cancelled.');
     const signatures: string[] = [];
     for (let waveStart = 0; waveStart < recipients.length; waveStart += BATCH_SIZE * WAVE_TX_LIMIT) {
@@ -1254,7 +1205,6 @@ function ExistingToolPage({ slug }: { slug: string }) {
         const batch = recipients.slice(i, Math.min(waveEnd, i + BATCH_SIZE));
         const tx = new Transaction();
         for (const item of batch) tx.add(SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: item.owner, lamports: item.lamports }));
-        tx.add(...buildFeeInstructions(wallet.publicKey, treasury, batch.length * getFee('SOL_MULTISENDER_PER_WALLET')));
         tx.feePayer = wallet.publicKey;
         tx.recentBlockhash = latest.blockhash;
         waveTxs.push(tx);
@@ -1272,39 +1222,36 @@ function ExistingToolPage({ slug }: { slug: string }) {
     setStatus(`All ${recipients.length} SOL transfers confirmed.\n${signatures.join('\n')}`);
   }
 
-  async function submit(instructions: any[], description: string, options: { feeLamports?: number; rentLamports?: number; partialSigners?: Keypair[] } = {}) {
+  async function submit(instructions: any[], description: string, options: { rentLamports?: number; partialSigners?: Keypair[] } = {}) {
     if (!wallet.publicKey || (!wallet.sendTransaction && !wallet.signTransaction)) throw new Error('Connect a signing wallet.');
     const tx = new Transaction().add(...instructions);
-    if ((options.feeLamports ?? 0) > 0) {
-      const treasuryAddress = process.env.NEXT_PUBLIC_TREASURY_ADDRESS;
-      if (!treasuryAddress) throw new Error('Treasury address is not configured. No transaction was sent.');
-      tx.add(...buildFeeInstructions(wallet.publicKey, new PublicKey(treasuryAddress), options.feeLamports!));
-    }
     tx.feePayer = wallet.publicKey;
     const latest = await connection.getLatestBlockhash('confirmed');
     tx.recentBlockhash = latest.blockhash;
     const networkFee = await connection.getFeeForMessage(tx.compileMessage(), 'confirmed');
+    const simulation = await connection.simulateTransaction(tx);
+    if (simulation.value.err) throw new Error(`Transaction simulation failed: ${JSON.stringify(simulation.value.err)}${simulation.value.logs?.length ? `\n${simulation.value.logs.slice(-5).join('\n')}` : ''}`);
     const estimate = (networkFee.value ?? 5000) / 1e9;
-    if (!window.confirm(`${description}\nSolgizz fee: ${((options.feeLamports ?? 0) / LAMPORTS_PER_SOL).toFixed(4)} SOL\nEstimated network fee: ${estimate.toFixed(6)} SOL\nEstimated rent: ${((options.rentLamports ?? 0) / LAMPORTS_PER_SOL).toFixed(6)} SOL`)) throw new Error('Transaction cancelled.');
+    if (!window.confirm(`${description}\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${estimate.toFixed(6)} SOL\nEstimated rent: ${((options.rentLamports ?? 0) / LAMPORTS_PER_SOL).toFixed(6)} SOL`)) throw new Error('Transaction cancelled.');
     return sendAndConfirmWalletTx(wallet, connection, tx, latest, options.partialSigners || []);
   }
 
-  return <main className="mx-auto max-w-2xl space-y-6 px-5 py-10">
-    <p className="text-sm text-gray-500"><a href="/tools/">Tools</a> / {tool.name}</p>
-    <div><h1 className="text-3xl font-bold">{tool.name}</h1><p className="mt-2 text-gray-600 dark:text-gray-300">{tool.description}</p><p className="mt-2 text-sm font-medium">Fee: {tool.fee}</p></div>
+  return <div className="mx-auto max-w-2xl space-y-6 px-5 py-10">
+    <p className="text-sm text-[#48484A]"><Link href="/tools" className="hover:text-[#007AFF]">Tools</Link> / {tool.name}</p>
+    <div><h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1C1C1E]">{tool.name}</h1><p className="mt-2 text-[#48484A]">{tool.description}</p><p className={`mt-2 text-sm font-medium ${tool.status === 'Not offered' ? 'text-[#8E8E93]' : 'text-[#009963]'}`}>{tool.status === 'Not offered' ? 'Status: Not offered' : 'Platform fee: Free (0 SOL)'}</p></div>
     {slug === 'devnet-mode' ? <div className="rounded-lg border p-4">For your safety, mainnet is never selected by default. Change <code>NEXT_PUBLIC_NETWORK</code> in the app environment to switch clusters. Always confirm the wallet network before signing.</div> : null}
     {slug === 'vanity-wallet' ? <div className="rounded-lg border p-4">This tool would need to generate and expose a wallet private key. Solgizz does not create or handle private keys, so this feature is not available.</div> : null}
     {slug === 'vanity-address' ? <Field label="Mint address prefix (1–2 base58 characters)" value={vanityPrefix} onChange={setVanityPrefix} /> : null}
     {slug === 'wrap-unwrap-sol' ? <><label className="block">Action<select value={mode} onChange={(e) => setMode(e.target.value as 'wrap'|'unwrap')} className="mt-1 w-full rounded border bg-transparent p-2"><option value="wrap">Wrap SOL</option><option value="unwrap">Unwrap all wSOL</option></select></label>{mode === 'wrap' && <Field label="Amount (SOL)" value={amount} onChange={setAmount} />}</> : null}
     {['revoke-mint','revoke-freeze','make-immutable','update-metadata','burn-tokens','security-checker','token-multisender','mint-more','holder-snapshot','holder-airdrop','tax-collector'].includes(slug) ? <Field label="Token mint address" value={mintText} onChange={setMintText} /> : null}
     {slug === 'swap' ? <><Field label="Input mint (SOL or token address)" value={mintText} onChange={setMintText} /><Field label="Output mint (SOL or token address)" value={outputMintText} onChange={setOutputMintText} /><Field label="Amount to swap" value={amount} onChange={setAmount} /><Field label="Slippage limit (basis points; 50 = 0.5%)" value={slippageBps} onChange={setSlippageBps} /></> : null}
-    {['raydium-lp','meteora-lp','orca-lp'].includes(slug) ? <><Field label="Token A mint address" value={mintText} onChange={setMintText} /><Field label="Token A initial deposit" value={amount} onChange={setAmount} /><Field label="Token B mint address" value={mintBText} onChange={setMintBText} /><Field label="Token B initial deposit" value={amountB} onChange={setAmountB} />{slug !== 'raydium-lp' ? <Field label="Initial price (Token B per Token A)" value={initialPrice} onChange={setInitialPrice} /> : null}{slug === 'meteora-lp' ? <><Field label="Bin step (basis points)" value={binStep} onChange={setBinStep} /><Field label="Swap fee (basis points)" value={poolFeeBps} onChange={setPoolFeeBps} /><p className="text-xs text-gray-500">Creates the pool first, then seeds a Spot position. If seeding fails after creation, the empty pool remains and the Solgizz fee is not charged.</p></> : null}{slug === 'orca-lp' ? <><label className="block text-sm font-medium">Tick spacing<select value={tickSpacing} onChange={(e) => setTickSpacing(e.target.value)} className="mt-1 w-full rounded-lg border bg-transparent px-3 py-2"><option value="8">8 (narrow)</option><option value="64">64 (standard)</option><option value="128">128 (wide)</option><option value="256">256 (very wide)</option></select></label><Field label="Position width (multiples of tick spacing)" value={positionWidth} onChange={setPositionWidth} /><p className="text-xs text-gray-500">Creates the Whirlpool first, then opens and funds a position around the initial price. The Solgizz fee is in the final seed transaction.</p></> : null}{slug === 'raydium-lp' ? <p className="text-xs text-gray-500">Uses Raydium CPMM. Initial price is set by deposit amounts. Pool opens immediately.</p> : null}</> : null}
+    {['raydium-lp','meteora-lp','orca-lp'].includes(slug) ? <><Field label="Token A mint address" value={mintText} onChange={setMintText} /><Field label="Token A initial deposit" value={amount} onChange={setAmount} /><Field label="Token B mint address" value={mintBText} onChange={setMintBText} /><Field label="Token B initial deposit" value={amountB} onChange={setAmountB} />{slug !== 'raydium-lp' ? <Field label="Initial price (Token B per Token A)" value={initialPrice} onChange={setInitialPrice} /> : null}{slug === 'meteora-lp' ? <><Field label="Bin step (basis points)" value={binStep} onChange={setBinStep} /><Field label="Swap fee (basis points)" value={poolFeeBps} onChange={setPoolFeeBps} /><p className="text-xs text-gray-500">Creates the pool first, then seeds a Spot position. If seeding fails after creation, the empty pool remains and you can add liquidity later.</p></> : null}{slug === 'orca-lp' ? <><label className="block text-sm font-medium">Tick spacing<select value={tickSpacing} onChange={(e) => setTickSpacing(e.target.value)} className="mt-1 w-full rounded-lg border bg-transparent px-3 py-2"><option value="8">8 (narrow)</option><option value="64">64 (standard)</option><option value="128">128 (wide)</option><option value="256">256 (very wide)</option></select></label><Field label="Position width (multiples of tick spacing)" value={positionWidth} onChange={setPositionWidth} /><p className="text-xs text-gray-500">Creates the Whirlpool first, then opens and funds a position around the initial price.</p></> : null}{slug === 'raydium-lp' ? <p className="text-xs text-gray-500">Uses Raydium CPMM. Initial price is set by deposit amounts. Pool opens immediately.</p> : null}</> : null}
     {slug === 'add-remove-liquidity' ? <><Field label="Raydium CPMM pool ID" value={poolIdText} onChange={setPoolIdText} /><label className="block text-sm font-medium">Action<select value={liquidityAction} onChange={(e) => setLiquidityAction(e.target.value as 'add' | 'remove')} className="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-base"><option value="add">Add liquidity</option><option value="remove">Remove liquidity</option></select></label><Field label={liquidityAction === 'add' ? 'Token A amount to deposit' : 'LP token amount to withdraw'} value={amount} onChange={setAmount} /><Field label="Slippage limit (basis points; 50 = 0.5%)" value={slippageBps} onChange={setSlippageBps} /><p className="text-xs text-gray-500">Supports Raydium CPMM pools on the selected network. Adding uses pool Token A as the input; Raydium calculates Token B from the current pool ratio. Removing returns both pool tokens, subject to the slippage limit. This tool does not charge a Solgizz fee.</p></> : null}
     {slug === 'burn-lp' ? <><Field label="Raydium CPMM pool ID" value={poolIdText} onChange={setPoolIdText} /><Field label="LP tokens to burn" value={amount} onChange={setAmount} /><p className="text-xs text-red-600">Burning LP tokens is permanent. The corresponding liquidity becomes inaccessible and cannot be recovered.</p></> : null}
     {slug === 'token-lock' ? <><label className="block text-sm font-medium">Schedule type<select value={lockMode} onChange={(e) => setLockMode(e.target.value as 'lock' | 'vesting')} className="mt-1 w-full rounded-lg border bg-transparent px-3 py-2"><option value="lock">Time lock (all unlock at end)</option><option value="vesting">Linear vesting</option></select></label><Field label="Token mint address" value={mintText} onChange={setMintText} /><Field label="Amount to lock" value={amount} onChange={setAmount} /><Field label="Recipient wallet address" value={recipientText} onChange={setRecipientText} /><Field label="Start Unix timestamp (seconds)" value={lockStart} onChange={setLockStart} /><Field label="Unlock / end Unix timestamp (seconds)" value={lockEnd} onChange={setLockEnd} /><Field label="Release interval (seconds; 86400 = daily)" value={releasePeriod} onChange={setReleasePeriod} /><p className="text-xs text-gray-500">Vesting amounts must divide evenly across release periods. The Streamflow schedule cannot be canceled or transferred; verify the recipient and dates carefully.</p></> : null}
     {slug === 'mint-more' ? <Field label="Amount to mint" value={amount} onChange={setAmount} /> : null}
-    {slug === 'tax-token-creator' ? <><Field label="Initial supply" value={amount} onChange={setAmount} /><Field label="Decimals (0–9)" value={decimals} onChange={setDecimals} /><Field label="Transfer fee (basis points; 100 = 1%)" value={taxBps} onChange={setTaxBps} /><Field label="Maximum fee per transfer (tokens)" value={maxTransferFee} onChange={setMaxTransferFee} /><div className="rounded-lg border border-gray-200 p-3 dark:border-gray-800"><p className="text-sm font-medium">Optional Launch Pack: Vanity Mint Prefix (0.08 SOL total — saves 0.02 SOL)</p><div className="mt-2 flex gap-2"><input value={launchPackPrefix} onChange={(e) => { setLaunchPackPrefix(e.target.value); setLaunchPackKeypair(null); }} maxLength={2} placeholder="1–2 chars (e.g. So)" className="min-w-0 flex-1 rounded border border-gray-300 bg-transparent px-3 py-1.5 text-sm" /><button type="button" disabled={launchPackSearching || !launchPackPrefix.trim()} onClick={findLaunchPackMint} className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">{launchPackSearching ? 'Searching…' : launchPackKeypair ? 'Search again' : 'Find vanity mint'}</button></div>{launchPackKeypair && <p className="mt-1 text-xs font-mono text-green-600">Selected mint: {launchPackKeypair.publicKey.toBase58()}</p>}</div><p className="text-xs text-gray-500">Both transfer-fee authorities are assigned to your connected wallet. This creates a Token-2022 mint without on-chain metadata; mint and fee authorities remain active.</p></> : null}
-    {slug === 'token2022-creator' ? <><Field label="Token name" value={metadataName} onChange={setMetadataName} /><Field label="Token symbol" value={metadataSymbol} onChange={setMetadataSymbol} /><Field label="Metadata URI (optional)" value={metadataUri} onChange={setMetadataUri} /><Field label="Initial supply (optional; zero leaves mint empty)" value={amount} onChange={setAmount} /><Field label="Decimals (0–9)" value={decimals} onChange={setDecimals} /><label className="block">Extension<select value={extensionMode} onChange={(e) => setExtensionMode(e.target.value as typeof extensionMode)} className="mt-1 w-full rounded border bg-transparent p-2"><option value="basic">Metadata pointer</option><option value="non-transferable">Non-transferable</option><option value="interest-bearing">Interest-bearing</option></select></label>{extensionMode === 'interest-bearing' ? <Field label="Interest rate (basis points; 100 = 1%)" value={interestRate} onChange={setInterestRate} /> : null}<div className="rounded-lg border border-gray-200 p-3 dark:border-gray-800"><p className="text-sm font-medium">Optional Launch Pack: Vanity Mint Prefix (0.08 SOL total — saves 0.02 SOL)</p><div className="mt-2 flex gap-2"><input value={launchPackPrefix} onChange={(e) => { setLaunchPackPrefix(e.target.value); setLaunchPackKeypair(null); }} maxLength={2} placeholder="1–2 chars (e.g. So)" className="min-w-0 flex-1 rounded border border-gray-300 bg-transparent px-3 py-1.5 text-sm" /><button type="button" disabled={launchPackSearching || !launchPackPrefix.trim()} onClick={findLaunchPackMint} className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">{launchPackSearching ? 'Searching…' : launchPackKeypair ? 'Search again' : 'Find vanity mint'}</button></div>{launchPackKeypair && <p className="mt-1 text-xs font-mono text-green-600">Selected mint: {launchPackKeypair.publicKey.toBase58()}</p>}</div><p className="text-xs text-gray-500">Metadata and extension authority remain with your connected wallet. Interest-bearing rates affect displayed balances, not token supply. Non-transferable tokens cannot be transferred.</p></> : null}
+    {slug === 'tax-token-creator' ? <><Field label="Initial supply" value={amount} onChange={setAmount} /><Field label="Decimals (0–9)" value={decimals} onChange={setDecimals} /><Field label="Transfer fee (basis points; 100 = 1%)" value={taxBps} onChange={setTaxBps} /><Field label="Maximum fee per transfer (tokens)" value={maxTransferFee} onChange={setMaxTransferFee} /><div className="rounded-lg border border-gray-200 p-3 dark:border-gray-800"><p className="text-sm font-medium">Optional Vanity Mint Prefix (Free)</p><div className="mt-2 flex gap-2"><input value={launchPackPrefix} onChange={(e) => { setLaunchPackPrefix(e.target.value); setLaunchPackKeypair(null); }} maxLength={2} placeholder="1–2 chars (e.g. So)" className="min-w-0 flex-1 rounded border border-gray-300 bg-transparent px-3 py-1.5 text-sm" /><button type="button" disabled={launchPackSearching || !launchPackPrefix.trim()} onClick={findLaunchPackMint} className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">{launchPackSearching ? 'Searching…' : launchPackKeypair ? 'Search again' : 'Find vanity mint'}</button></div>{launchPackKeypair && <p className="mt-1 text-xs font-mono text-green-600">Selected mint: {launchPackKeypair.publicKey.toBase58()}</p>}</div><p className="text-xs text-gray-500">Both transfer-fee authorities are assigned to your connected wallet. This creates a Token-2022 mint without on-chain metadata; mint and fee authorities remain active.</p></> : null}
+    {slug === 'token2022-creator' ? <><Field label="Token name" value={metadataName} onChange={setMetadataName} /><Field label="Token symbol" value={metadataSymbol} onChange={setMetadataSymbol} /><Field label="Metadata URI (optional)" value={metadataUri} onChange={setMetadataUri} /><Field label="Initial supply (optional; zero leaves mint empty)" value={amount} onChange={setAmount} /><Field label="Decimals (0–9)" value={decimals} onChange={setDecimals} /><label className="block">Extension<select value={extensionMode} onChange={(e) => setExtensionMode(e.target.value as typeof extensionMode)} className="mt-1 w-full rounded border bg-transparent p-2"><option value="basic">Metadata pointer</option><option value="non-transferable">Non-transferable</option><option value="interest-bearing">Interest-bearing</option></select></label>{extensionMode === 'interest-bearing' ? <Field label="Interest rate (basis points; 100 = 1%)" value={interestRate} onChange={setInterestRate} /> : null}<div className="rounded-lg border border-gray-200 p-3 dark:border-gray-800"><p className="text-sm font-medium">Optional Vanity Mint Prefix (Free)</p><div className="mt-2 flex gap-2"><input value={launchPackPrefix} onChange={(e) => { setLaunchPackPrefix(e.target.value); setLaunchPackKeypair(null); }} maxLength={2} placeholder="1–2 chars (e.g. So)" className="min-w-0 flex-1 rounded border border-gray-300 bg-transparent px-3 py-1.5 text-sm" /><button type="button" disabled={launchPackSearching || !launchPackPrefix.trim()} onClick={findLaunchPackMint} className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">{launchPackSearching ? 'Searching…' : launchPackKeypair ? 'Search again' : 'Find vanity mint'}</button></div>{launchPackKeypair && <p className="mt-1 text-xs font-mono text-green-600">Selected mint: {launchPackKeypair.publicKey.toBase58()}</p>}</div><p className="text-xs text-gray-500">Metadata and extension authority remain with your connected wallet. Interest-bearing rates affect displayed balances, not token supply. Non-transferable tokens cannot be transferred.</p></> : null}
     {slug === 'freeze-unfreeze' ? <><Field label="Token account address" value={accountText} onChange={setAccountText} /><label className="block">Action<select value={actionMode} onChange={(e) => setActionMode(e.target.value as 'freeze'|'thaw')} className="mt-1 w-full rounded border bg-transparent p-2"><option value="freeze">Freeze account</option><option value="thaw">Unfreeze account</option></select></label></> : null}
     {slug === 'wallet-scope' ? <Field label="Wallet public address" value={mintText} onChange={setMintText} /> : null}
     {slug === 'bulk-balance' ? <><div className="flex flex-wrap items-center justify-between gap-2"><label className="block text-sm font-medium">CSV file (one wallet per row)<input type="file" accept=".csv,text/csv" onChange={(e) => { const file = e.target.files?.[0]; if (file) void file.text().then(setCsv); }} className="mt-1 block w-full" /></label><a className="rounded border px-3 py-1.5 text-xs" download="solgizz-sample-wallets.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(getSampleCsv(false))}`}>Download sample CSV</a></div><textarea value={csv} onChange={(e) => setCsv(e.target.value)} placeholder="wallet\nWalletAddressHere" rows={6} className="w-full rounded border bg-transparent p-3 font-mono text-sm" /></> : null}
@@ -1341,11 +1288,9 @@ function ExistingToolPage({ slug }: { slug: string }) {
       </div>
     )}
     {slug === 'burn-tokens' ? <Field label="Amount to burn" value={amount} onChange={setAmount} /> : null}
-    {slug === 'close-empty-accounts' ? <label className="block">Token program<select value={mintText || 'spl'} onChange={(e) => setMintText(e.target.value)} className="mt-1 w-full rounded border bg-transparent p-2"><option value="spl">SPL Token</option><option value="token-2022">Token-2022</option></select></label> : null}
-    {slug !== 'devnet-mode' ? <button disabled={busy} onClick={run} className="rounded-lg bg-primary-600 px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Working…' : slug === 'vanity-wallet' ? 'Why unavailable' : slug === 'swap' ? 'Get quote and swap' : ['raydium-lp','meteora-lp','orca-lp'].includes(slug) ? 'Review and create pool' : slug === 'add-remove-liquidity' ? 'Review liquidity transaction' : slug === 'burn-lp' ? 'Review permanent burn' : slug === 'lp-fee-claim' ? 'Find and claim fees' : slug === 'my-pools' ? 'Load my pools' : slug === 'token-lock' ? 'Review lock schedule' : ['security-checker','bulk-balance','wallet-scope','holder-snapshot','rent-calculator'].includes(slug) ? 'Check / estimate' : slug === 'vanity-address' ? 'Continue to token creator (+0.02 SOL)' : 'Continue'}</button> : <button onClick={run} className="rounded-lg border px-5 py-3">Show network guidance</button>}
-    <SponsorSlot placement="tool" />
-    {status && <pre role="status" className="whitespace-pre-wrap rounded-lg border p-4 text-sm">{status}</pre>}
-    {status && /confirmed|created and seeded|tokens permanently burned/i.test(status) && <SponsorSlot placement="success" />}
+    {slug === 'close-empty-accounts' ? <label className="block">Token program<select value={tokenProgram} onChange={(e) => setTokenProgram(e.target.value as 'spl'|'token-2022')} className="mt-1 w-full rounded border bg-transparent p-2"><option value="spl">SPL Token</option><option value="token-2022">Token-2022</option></select></label> : null}
+    {slug !== 'devnet-mode' ? <button disabled={busy} onClick={run} className="rounded-full bg-[#1C1C1E] px-6 py-3 text-sm font-medium text-white hover:bg-[#2C2C2E] disabled:opacity-50">{busy ? 'Working…' : slug === 'vanity-wallet' ? 'Why unavailable' : slug === 'swap' ? 'Get quote and swap' : ['raydium-lp','meteora-lp','orca-lp'].includes(slug) ? 'Review and create pool' : slug === 'add-remove-liquidity' ? 'Review liquidity transaction' : slug === 'burn-lp' ? 'Review permanent burn' : slug === 'lp-fee-claim' ? 'Find and claim fees' : slug === 'my-pools' ? 'Load my pools' : slug === 'token-lock' ? 'Review lock schedule' : ['security-checker','bulk-balance','wallet-scope','holder-snapshot','rent-calculator'].includes(slug) ? 'Check / estimate' : slug === 'vanity-address' ? 'Continue to token creator (free)' : 'Continue'}</button> : <button onClick={run} className="rounded-full border px-5 py-3 text-sm font-medium">Show network guidance</button>}
+    {status && <pre role="status" className="whitespace-pre-wrap break-all rounded-lg border border-[#E5E5EB] bg-[#F2F2F7] p-4 text-sm">{status}</pre>}
     <div className="flex flex-wrap gap-3">
       {resultsCsv && <a className="inline-block rounded border px-4 py-2 text-sm" download={`solgizz-${slug}-results.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(resultsCsv)}`}>Download results CSV</a>}
       {slug === 'holder-snapshot' && snapshotAirdropCsv && (
@@ -1356,7 +1301,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     </div>
     <p className="text-xs text-gray-500">Review every wallet prompt before approving it. The security checker reports mint authorities and extension data but does not determine liquidity-pool status or whether a token is safe.</p>
     <ToolInfoSection slug={slug} />
-  </main>;
+  </div>;
 }
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return <label className="block text-sm font-medium">{label}<input value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-base" /></label>;

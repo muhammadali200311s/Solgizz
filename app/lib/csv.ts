@@ -27,6 +27,13 @@ export function validateRecipientCsv(
   }
 
   const parsed = Papa.parse<string[]>(trimmed, { skipEmptyLines: true });
+  if (parsed.errors.length > 0) {
+    return {
+      rows: [{ rowNumber: (parsed.errors[0].row ?? 0) + 1, wallet: '', amount: '', error: `CSV parse error: ${parsed.errors[0].message}` }],
+      validRows: [],
+      invalidCount: 1,
+    };
+  }
   const rawRows = parsed.data.filter((row, idx) => {
     const first = (row[0] ?? '').trim().toLowerCase();
     if (idx === 0 && (first === 'wallet' || first === 'address')) return false;
@@ -70,7 +77,7 @@ export function validateRecipientCsv(
     if (requireAmount) {
       if (!/^\d+(\.\d+)?$/.test(amountText)) {
         errors.push('Invalid amount');
-      } else if (Number(amountText) <= 0 && !/[1-9]/.test(amountText)) {
+      } else if (!/[1-9]/.test(amountText)) {
         errors.push('Amount must be > 0');
       }
     }
@@ -78,7 +85,7 @@ export function validateRecipientCsv(
     const error = errors.length ? errors.join('; ') : null;
     rows.push({ rowNumber: i + 1, wallet: walletText, amount: amountText, error });
     if (!error) {
-      validRows.push({ wallet: walletText, amount: amountText });
+      validRows.push({ wallet: owner ? owner.toBase58() : walletText, amount: amountText });
     }
   }
 

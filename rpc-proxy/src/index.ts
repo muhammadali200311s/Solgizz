@@ -21,11 +21,30 @@ const HELIUS_RPC_URL = process.env.HELIUS_RPC_URL || '';
 const BACKUP_RPC_URL = process.env.BACKUP_RPC_URL || '';
 const JUPITER_API_KEY = process.env.JUPITER_API_KEY || '';
 const DEFAULT_ORIGINS = process.env.NODE_ENV === 'production'
-  ? 'https://solgizz.com,https://www.solgizz.com'
-  : 'http://localhost:3000,http://127.0.0.1:3000,https://solgizz.com';
+  ? ''
+  : 'http://localhost:3000,http://127.0.0.1:3000';
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || DEFAULT_ORIGINS).split(',').map(o => o.trim()).filter(Boolean);
 const RATE_LIMIT_WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS || '60000', 10); // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10); // 100 req/min per IP
+const MAX_BATCH_SIZE = 20;
+
+/**
+ * Redact query-string tokens/API keys and path secrets before writing RPC URLs to logs.
+ */
+function redactRpcUrl(rawUrl: string): string {
+  if (!rawUrl) return 'Not configured';
+  try {
+    const parsed = new URL(rawUrl);
+    for (const key of ['api-key', 'api_key', 'apikey', 'key', 'token']) {
+      if (parsed.searchParams.has(key)) {
+        parsed.searchParams.set(key, '***');
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl.replace(/(api[-_]?key|apikey|token|key)=[^&]+/gi, '$1=***');
+  }
+}
 
 // Validate required env vars
 if (!HELIUS_RPC_URL) {
@@ -35,6 +54,10 @@ if (!HELIUS_RPC_URL) {
 
 if (!BACKUP_RPC_URL) {
   console.warn('WARNING: BACKUP_RPC_URL not set - no fallback if Helius fails');
+}
+
+if (ALLOWED_ORIGINS.length === 0) {
+  console.warn('WARNING: ALLOWED_ORIGINS is empty - all browser requests except /health will be rejected with 403');
 }
 
 const app = express();
@@ -140,22 +163,39 @@ async function handleRpcRequest(req: Request, res: Response, next: NextFunction)
     consecutiveFailures = 0;
   }
 
-  // Basic JSON-RPC validation
-  if (!payload || payload.jsonrpc !== '2.0' || !payload.method) {
+  // Basic JSON-RPC validation (supports single request or bounded batch array)
+  const isValidSingle = (item: unknown): item is { jsonrpc: string; method: string; id?: unknown } =>
+    Boolean(
+      item &&
+      typeof item === 'object' &&
+      !Array.isArray(item) &&
+      (item as Record<string, unknown>).jsonrpc === '2.0' &&
+      typeof (item as Record<string, unknown>).method === 'string' &&
+      (item as Record<string, unknown>).method !== ''
+    );
+
+  const items = Array.isArray(payload) ? payload : [payload];
+  if (items.length === 0 || items.length > MAX_BATCH_SIZE || !items.every(isValidSingle)) {
     return res.status(400).json({
       jsonrpc: '2.0',
-      error: { code: -32600, message: 'Invalid JSON-RPC request' },
-      id: payload?.id || null,
+      error: {
+        code: -32600,
+        message: Array.isArray(payload) && items.length > MAX_BATCH_SIZE
+          ? `Batch size exceeds maximum of ${MAX_BATCH_SIZE} requests`
+          : 'Invalid JSON-RPC request',
+      },
+      id: !Array.isArray(payload) ? (payload?.id ?? null) : null,
     });
   }
 
-  // Block dangerous methods (optional safety)
-  const BLOCKED_METHODS = ['getConfirmedSignaturesForAddress2']; // Example - adjust as needed
-  if (BLOCKED_METHODS.includes(payload.method)) {
+  // Block dangerous or deprecated methods
+  const BLOCKED_METHODS = ['getConfirmedSignaturesForAddress2'];
+  const blockedItem = items.find((item) => BLOCKED_METHODS.includes(item.method));
+  if (blockedItem) {
     return res.status(403).json({
       jsonrpc: '2.0',
       error: { code: -32601, message: 'Method not allowed' },
-      id: payload.id,
+      id: blockedItem.id ?? null,
     });
   }
 
@@ -195,7 +235,7 @@ async function handleRpcRequest(req: Request, res: Response, next: NextFunction)
 
     // Failover to backup if primary fails repeatedly
     if (consecutiveFailures >= MAX_FAILURES_BEFORE_FAILOVER && BACKUP_RPC_URL && currentRpcUrl !== BACKUP_RPC_URL) {
-      console.warn(`Failing over to backup RPC: ${BACKUP_RPC_URL}`);
+      console.warn(`Failing over to backup RPC: ${redactRpcUrl(BACKUP_RPC_URL)}`);
       currentRpcUrl = BACKUP_RPC_URL;
       consecutiveFailures = 0;
       lastFailoverAt = Date.now();
@@ -212,7 +252,7 @@ async function handleRpcRequest(req: Request, res: Response, next: NextFunction)
     return res.status(502).json({
       jsonrpc: '2.0',
       error: { code: -32000, message: 'RPC service temporarily unavailable' },
-      id: payload.id,
+      id: !Array.isArray(payload) ? (payload?.id ?? null) : null,
     });
   }
 }
@@ -243,8 +283,8 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 app.listen(PORT, () => {
   console.log(`Solgizz RPC Proxy running on port ${PORT}`);
   console.log(`Allowed origins: ${ALLOWED_ORIGINS.join(', ')}`);
-  console.log(`Primary RPC: ${HELIUS_RPC_URL.replace(/api-key=[^&]+/, 'api-key=***')}`);
-  console.log(`Backup RPC: ${BACKUP_RPC_URL || 'Not configured'}`);
+  console.log(`Primary RPC: ${redactRpcUrl(HELIUS_RPC_URL)}`);
+  console.log(`Backup RPC: ${redactRpcUrl(BACKUP_RPC_URL)}`);
   console.log(`Rate limit: ${RATE_LIMIT_MAX_REQUESTS} req/${RATE_LIMIT_WINDOW_MS / 1000}s per IP`);
 });
 
