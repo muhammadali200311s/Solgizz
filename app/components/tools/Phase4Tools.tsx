@@ -695,22 +695,26 @@ export function Phase4Tools({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 py-4">
-      <p className="text-sm text-[#48484A]">
-        <Link href="/tools" className="hover:text-[#007AFF]">
-          Tools
-        </Link>{' '}
-        / {tool.title}
-      </p>
-      <div>
-        <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1C1C1E]">{tool.title}</h1>
-        <p className="mt-2 text-[#48484A]">{tool.description}</p>
-        <p className="mt-2 text-sm font-medium text-[#009963]">Platform fee: Free (0 SOL)</p>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <section className="rounded-[24px] bg-[#F2F2F7] p-6 sm:p-8 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium text-[#48484A]">
+            <Link href="/tools" className="hover:text-[#007AFF]">← All Tools</Link>{' '}
+            <span className="mx-1 text-[#8E8E93]">/</span> {tool.title}
+          </p>
+          <span className="rounded-full bg-[#009963]/10 px-3 py-1 text-xs font-medium text-[#009963]">
+            100% Free · 0 SOL Fee
+          </span>
+        </div>
+        <h1 className="text-3xl font-medium tracking-[-0.03em] text-[#1C1C1E] sm:text-4xl">{tool.title}</h1>
+        <p className="text-sm leading-relaxed text-[#48484A]">{tool.description}</p>
+      </section>
+
+      <section className="dm-card space-y-5 rounded-[24px] p-6 sm:p-8">
 
       {slug === 'launchpad' ? (
         <>
-          <label className="block text-sm font-medium">
+          <label className="block text-sm font-medium text-[#1C1C1E]">
             Launch platform
             <select
               value={platform}
@@ -750,7 +754,7 @@ export function Phase4Tools({ slug }: { slug: string }) {
       ) : null}
 
       {slug === 'creator-fee-claim' ? (
-        <label className="block text-sm font-medium">
+        <label className="block text-sm font-medium text-[#1C1C1E]">
           Launchpad
           <select
             value={platform}
@@ -765,7 +769,7 @@ export function Phase4Tools({ slug }: { slug: string }) {
 
       {slug === 'nft-multisender' ? (
         <>
-          <label className="block text-sm font-medium">
+          <label className="block text-sm font-medium text-[#1C1C1E]">
             CSV file (wallet,mint)
             <input
               type="file"
@@ -774,7 +778,7 @@ export function Phase4Tools({ slug }: { slug: string }) {
                 const file = e.target.files?.[0];
                 if (file) void file.text().then(setCsv);
               }}
-              className="mt-1 block w-full"
+              className="mt-1.5 block w-full rounded-[12px] border border-[#E5E5EB] bg-[#F2F2F7] px-3 py-2 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-[#1C1C1E] file:px-4 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-[#2C2C2E]"
             />
           </label>
           <textarea
@@ -797,7 +801,7 @@ export function Phase4Tools({ slug }: { slug: string }) {
             value={mintText}
             onChange={setMintText}
           />
-          <p className="rounded-lg border border-[#E5E5EB] bg-[#F2F2F7] p-4 text-sm text-[#48484A]">
+          <p className="rounded-[14px] border border-[#E5E5EB] bg-[#F2F2F7] p-4 text-sm text-[#48484A]">
             Finds empty SPL token accounts, authorized Token-2022 withheld fees, and Pump.fun creator fees for mint addresses you enter. Every action shows a wallet transaction review before signing. Use the LP Fee Claim tool for Meteora or Orca position fees.
           </p>
         </>
@@ -806,7 +810,7 @@ export function Phase4Tools({ slug }: { slug: string }) {
       <button
         disabled={busy}
         onClick={run}
-        className="black-btn-shadow rounded-full bg-[#1C1C1E] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[#2C2C2E] disabled:opacity-50"
+        className="black-btn-shadow w-full rounded-full bg-[#1C1C1E] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[#2C2C2E] disabled:opacity-50 sm:w-auto"
       >
         {busy
           ? 'Working…'
@@ -826,19 +830,20 @@ export function Phase4Tools({ slug }: { slug: string }) {
       </button>
 
       {status && (
-        <pre role="status" className="whitespace-pre-wrap break-all rounded-lg border border-[#E5E5EB] bg-[#F2F2F7] p-4 text-sm">
+        <pre role="status" className="whitespace-pre-wrap break-all rounded-[16px] bg-[#1D1D1F] p-5 font-mono text-xs text-[#F2F2F7]">
           {status}
         </pre>
       )}
       {resultsCsv && (
         <a
-          className="inline-block rounded-full border border-[#E5E5EB] px-4 py-2 text-sm font-medium hover:bg-[#F2F2F7]"
+          className="white-btn-shadow inline-block rounded-full bg-white px-5 py-2.5 text-sm font-medium text-[#1C1C1E] hover:bg-[#F2F2F7]"
           download={`solgizz-${slug}-results.csv`}
           href={`data:text/csv;charset=utf-8,${encodeURIComponent(resultsCsv)}`}
         >
           Download results CSV
         </a>
       )}
+      </section>
       <ToolInfoSection slug={slug} />
     </div>
   );
@@ -879,7 +884,7 @@ function ImageField({
         type="file"
         accept="image/png,image/jpeg,image/webp,image/gif"
         onChange={(e) => onChange(e.target.files?.[0] ?? null)}
-        className="mt-1 block w-full"
+        className="mt-1.5 block w-full rounded-[12px] border border-[#E5E5EB] bg-[#F2F2F7] px-3 py-2 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-[#1C1C1E] file:px-4 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-[#2C2C2E]"
       />
       {image && (
         <span className="mt-1 block text-xs text-[#48484A]">

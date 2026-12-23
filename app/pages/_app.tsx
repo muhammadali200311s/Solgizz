@@ -1,6 +1,8 @@
+import '@solana/wallet-adapter-react-ui/styles.css';
 import '@/styles/globals.css';
 import type { AppProps } from 'next/app';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { useEffect } from 'react';
 import { WalletProviders } from '@/components/providers/WalletProvider';
 import { MainLayout } from '@/components/layout/MainLayout';
 
@@ -19,6 +21,10 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export default function App({ Component, pageProps }: AppProps) {
+  // Mirror next/font variables onto <html> so portaled wallet modals inherit them.
+  useEffect(() => {
+    document.documentElement.classList.add(plusJakarta.variable, jetbrainsMono.variable);
+  }, []);
   return (
     <div className={`${plusJakarta.variable} ${jetbrainsMono.variable} font-sans`}>
       <WalletProviders>

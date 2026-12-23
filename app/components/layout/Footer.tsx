@@ -8,7 +8,7 @@ export function Footer() {
 
   return (
     <footer className="mt-16 rounded-t-[28px] md:rounded-t-[36px] bg-[#1D1D1F] text-white">
-      <div className="mx-auto max-w-7xl px-6 pt-12 pb-28 sm:px-8">
+      <div className="mx-auto max-w-7xl px-6 py-12 sm:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           {/* Brand Thesis */}
           <div className="space-y-4 md:col-span-5">

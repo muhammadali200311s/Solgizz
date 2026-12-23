@@ -30,6 +30,7 @@ import { isWellKnownToken } from '@/config/tokens';
 import { executeToolTransaction } from '@/lib/tx';
 import { findVanityMintKeypair } from '@/lib/vanity';
 import { ToolInfoSection } from '@/components/tools/ToolInfoSection';
+import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
@@ -428,23 +429,32 @@ export default function TokenCreator() {
   );
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 py-4">
-      <p className="text-sm text-[#48484A]">
-        <Link href="/tools" className="hover:text-[#007AFF]">Tools</Link> / SPL Token Creator
-      </p>
-      <div>
-        <h1 className="text-3xl font-bold tracking-[-0.03em] text-[#1C1C1E]">SPL Token Creator</h1>
-        <p className="mt-1 text-sm text-[#48484A]">100% free — zero Solgizz fees. Only Solana network fees, refundable rent, and Arweave upload cost apply.</p>
-      </div>
-
-      <section className="rounded-xl border border-[#E5E5EB] bg-[#F2F2F7]/50 p-4">
-        <h2 className="font-semibold text-[#1C1C1E]">
-          Optional vanity mint prefix <span className="text-sm font-normal text-[#009963]">(Free)</span>
-        </h2>
-        <p className="my-2 text-sm text-[#48484A]">
-          Search runs locally in your browser. Only 1 or 2 base58 characters are supported so the search stays fast. The generated mint key remains in memory and is used only in this creation transaction.
+    <div className="mx-auto max-w-3xl space-y-6">
+      <Head><title>SPL Token Creator | Solgizz</title></Head>
+      <section className="rounded-[24px] bg-[#F2F2F7] p-6 sm:p-8 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium text-[#48484A]">
+            <Link href="/tools" className="hover:text-[#007AFF]">← All Tools</Link> <span className="mx-1 text-[#8E8E93]">/</span> SPL Token Creator
+          </p>
+          <span className="rounded-full bg-[#009963]/10 px-3 py-1 text-xs font-medium text-[#009963]">
+            100% Free · 0 SOL Fee
+          </span>
+        </div>
+        <h1 className="text-3xl font-medium tracking-[-0.03em] text-[#1C1C1E] sm:text-4xl">SPL Token Creator</h1>
+        <p className="text-sm leading-relaxed text-[#48484A]">
+          Create an SPL token with Arweave metadata, logo, and optional free authority revokes. Only Solana network fees, refundable rent, and Arweave storage cost apply.
         </p>
-        <div className="flex gap-2">
+      </section>
+
+      <section className="dm-card space-y-3 rounded-[20px] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[#1C1C1E]">Optional vanity mint prefix</h2>
+          <span className="rounded-full bg-[#009963]/10 px-2.5 py-0.5 text-xs font-medium text-[#009963]">Free</span>
+        </div>
+        <p className="text-xs leading-relaxed text-[#48484A]">
+          Search runs locally in your browser (1–2 base58 characters). The generated mint key stays in memory only for this creation transaction.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
             value={vanityPrefix}
             onChange={(e) => {
@@ -452,24 +462,26 @@ export default function TokenCreator() {
               setVanityKeypair(null);
             }}
             maxLength={2}
-            className="min-w-0 flex-1 rounded-lg border border-[#E5E5EB] bg-white px-3 py-2 text-sm"
+            className="dm-input !mt-0 min-w-0 flex-1"
             placeholder="e.g. So"
           />
           <button
             type="button"
             disabled={vanitySearching || !vanityPrefix.trim()}
             onClick={findVanityMint}
-            className="rounded-lg bg-[#1C1C1E] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="white-btn-shadow shrink-0 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-[#1C1C1E] hover:bg-[#F2F2F7] disabled:opacity-50"
           >
             {vanitySearching ? 'Searching…' : vanityKeypair ? 'Search again' : 'Find address'}
           </button>
         </div>
         {vanityKeypair && (
-          <p className="mt-2 font-mono text-xs text-[#009963]">Selected mint: {vanityKeypair.publicKey.toBase58()}</p>
+          <p className="rounded-[10px] bg-[#009963]/10 px-3 py-2 font-mono text-xs text-[#009963] break-all">
+            Selected mint: {vanityKeypair.publicKey.toBase58()}
+          </p>
         )}
       </section>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="dm-card space-y-5 rounded-[24px] p-6 sm:p-8">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-sm font-medium text-[#1C1C1E]">Token Name</label>
@@ -594,7 +606,7 @@ export default function TokenCreator() {
             type="file"
             accept="image/png,image/jpeg,image/svg+xml"
             onChange={handleLogoChange}
-            className="w-full rounded-lg border border-[#E5E5EB] bg-[#F2F2F7] px-3 py-2 text-sm"
+            className="mt-1.5 w-full rounded-[12px] border border-[#E5E5EB] bg-[#F2F2F7] px-3 py-2.5 text-sm text-[#1C1C1E] file:mr-3 file:rounded-full file:border-0 file:bg-[#1C1C1E] file:px-4 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-[#2C2C2E]"
           />
           {form.logoFile && (
             <div className="mt-2 text-sm text-[#009963]">
@@ -656,13 +668,13 @@ export default function TokenCreator() {
         </button>
 
         {status === 'completed' && (
-          <pre role="status" className="mt-4 whitespace-pre-wrap break-all rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+          <pre role="status" className="mt-4 whitespace-pre-wrap break-all rounded-[16px] bg-[#1D1D1F] p-5 font-mono text-xs text-[#4ADE80]">
             {message}
           </pre>
         )}
 
         {status === 'error' && (
-          <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <div role="alert" className="mt-4 rounded-[14px] border border-red-200 bg-red-50 p-4 text-sm text-red-800">
             {message}
           </div>
         )}

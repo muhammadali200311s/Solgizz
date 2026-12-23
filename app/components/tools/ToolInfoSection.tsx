@@ -108,14 +108,17 @@ export function ToolInfoSection({ slug }: { slug: string }) {
   const guide = getGuide(slug);
 
   return (
-    <section className="mt-10 space-y-6 border-t border-gray-200 pt-8">
-      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900">
+    <section className="mt-8 space-y-5 border-t border-[#E5E5EB] pt-8">
+      <div className="rounded-[18px] border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
         <strong className="font-semibold">Risk Disclaimer:</strong> {guide.riskNote}
       </div>
 
-      <div className="space-y-2">
-        <h2 className="text-lg font-semibold text-[#1C1C1E]">How to use this tool</h2>
-        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-[#48484A]">
+      <div className="rounded-[20px] bg-[#F2F2F7] p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-[#1C1C1E]">
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-gradient-sqr" aria-hidden="true" />
+          How to use this tool
+        </h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-[#48484A]">
           {guide.steps.map((step, i) => (
             <li key={i}>{step}</li>
           ))}
@@ -123,12 +126,12 @@ export function ToolInfoSection({ slug }: { slug: string }) {
       </div>
 
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-[#1C1C1E]">FAQ</h2>
-        <dl className="space-y-3 text-sm">
+        <h2 className="text-base font-semibold text-[#1C1C1E]">FAQ</h2>
+        <dl className="space-y-2.5 text-sm">
           {guide.faq.map((item) => (
-            <div key={item.q} className="rounded-lg border border-[#E5E5EB] bg-[#F2F2F7]/50 p-3">
+            <div key={item.q} className="rounded-[16px] border border-[#E5E5EB] bg-white p-4">
               <dt className="font-medium text-[#1C1C1E]">{item.q}</dt>
-              <dd className="mt-1 text-[#48484A]">{item.a}</dd>
+              <dd className="mt-1 leading-relaxed text-[#48484A]">{item.a}</dd>
             </div>
           ))}
         </dl>
