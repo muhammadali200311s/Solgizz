@@ -21,7 +21,7 @@ A 100% free, open-source, non-custodial Solana utility suite built with **Next.j
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   User["User Browser (Next.js Static App)"] -->|Sign & Send| Wallet["Phantom / Solflare / Backpack"]
   Wallet -->|Signed Tx| Solana["Solana Blockchain (Devnet / Mainnet)"]
   User -->|Read RPC / Quote| Proxy["Optional RPC Proxy (Express + TS)"]
@@ -50,6 +50,7 @@ flowchart LR
 
 ```text
 Solgizz/
+├── .github/workflows/     # GitHub Actions CI (typecheck + build)
 ├── app/                   # Next.js static export frontend
 │   ├── components/        # Layout, wallet provider, and tool UI components
 │   ├── config/            # Network config & well-known token impersonation list
@@ -59,6 +60,7 @@ Solgizz/
 │   └── styles/            # Tailwind CSS globals
 ├── rpc-proxy/             # Optional Node.js proxy (hides Helius & Jupiter API keys)
 ├── LICENSE                # GPL-3.0-only
+├── SECURITY.md            # Security policy & vulnerability reporting
 └── package.json           # npm workspaces monorepo
 ```
 
