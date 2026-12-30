@@ -27,7 +27,18 @@ export function getClusterUrl(): string {
   // Custom RPC URL from user settings (stored in localStorage)
   if (typeof window !== 'undefined') {
     const customRpc = localStorage.getItem('customRpcUrl');
-    if (customRpc) return customRpc;
+    if (customRpc) {
+      try {
+        const parsed = new URL(customRpc);
+        const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+        if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isLocal)) {
+          return customRpc;
+        }
+        localStorage.removeItem('customRpcUrl');
+      } catch {
+        localStorage.removeItem('customRpcUrl');
+      }
+    }
   }
 
   // Use our RPC proxy in production

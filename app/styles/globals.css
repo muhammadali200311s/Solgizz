@@ -289,6 +289,11 @@ body {
   background-color: #3a3a3c !important;
 }
 
+.solgizz-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+}
+
 @supports not (scrollbar-color: auto) {
   ::-webkit-scrollbar {
     width: 8px;

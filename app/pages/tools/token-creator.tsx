@@ -30,6 +30,7 @@ import { isWellKnownToken } from '@/config/tokens';
 import { executeToolTransaction } from '@/lib/tx';
 import { findVanityMintKeypair } from '@/lib/vanity';
 import { ToolInfoSection } from '@/components/tools/ToolInfoSection';
+import { confirmAction } from '@/components/ConfirmDialog';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -289,9 +290,10 @@ export default function TokenCreator() {
         const metadataPrice = await estimateJsonUploadCost(metadataDraft, connection.rpcEndpoint, wallet);
         const warningLine = wellKnownWarning ? `${wellKnownWarning}\n` : '';
         if (
-          !window.confirm(
-            `${warningLine}Create ${trimmedName} (${trimmedSymbol}) with initial supply ${form.supply}.\nPlatform fee: Free (0 SOL)\nEstimated logo upload (Irys/Arweave): ${(logoPrice / 1e9).toFixed(6)} SOL\nEstimated metadata upload (Irys/Arweave): ${(metadataPrice / 1e9).toFixed(6)} SOL\nNetwork fees and rent are additional. Uploads are permanent and may remain on Arweave if token creation is later cancelled. Continue?`
-          )
+          !(await confirmAction(
+            `${warningLine}Create ${trimmedName} (${trimmedSymbol}) with initial supply ${form.supply}.\nPlatform fee: Free (0 SOL)\nEstimated logo upload (Irys/Arweave): ${(logoPrice / 1e9).toFixed(6)} SOL\nEstimated metadata upload (Irys/Arweave): ${(metadataPrice / 1e9).toFixed(6)} SOL\nNetwork fees and rent are additional. Uploads are permanent and may remain on Arweave if token creation is later cancelled.`,
+            { title: 'Confirm Arweave Upload', confirmLabel: 'Upload & Continue' }
+          ))
         ) {
           setStatus('idle');
           setMessage('Cancelled before upload.');

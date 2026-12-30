@@ -18,6 +18,7 @@ import {
 import type { WalletAdapter } from '@solana/wallet-adapter-base';
 import type { WalletContextState } from '@solana/wallet-adapter-react';
 import { getRpcUrl } from '@/lib/rpc';
+import { confirmAction } from '@/components/ConfirmDialog';
 
 export interface TxSummary {
   /** Human-readable description of what the transaction does */
@@ -151,7 +152,7 @@ export async function executeToolTransaction(options: SendTxOptions): Promise<st
       `Estimated total: ${(totalLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`,
       ...warnings,
     ];
-    if (!window.confirm(lines.join('\n'))) {
+    if (!(await confirmAction(lines.join('\n')))) {
       throw new Error('Transaction cancelled.');
     }
   }

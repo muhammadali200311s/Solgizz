@@ -61,6 +61,11 @@ if (ALLOWED_ORIGINS.length === 0) {
 }
 
 const app = express();
+app.disable('x-powered-by');
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+});
 
 // Trust proxy for rate limiting behind reverse proxy (Cloudflare/nginx)
 app.set('trust proxy', 1);
@@ -231,7 +236,8 @@ async function handleRpcRequest(req: Request, res: Response, next: NextFunction)
     return res.json(result);
   } catch (error) {
     consecutiveFailures++;
-    console.error(`RPC request failed (attempt ${consecutiveFailures}):`, error);
+    const message = error instanceof Error ? redactRpcUrl(error.message) : 'Unknown error';
+    console.error(`RPC request failed (attempt ${consecutiveFailures}): ${message}`);
 
     // Failover to backup if primary fails repeatedly
     if (consecutiveFailures >= MAX_FAILURES_BEFORE_FAILOVER && BACKUP_RPC_URL && currentRpcUrl !== BACKUP_RPC_URL) {
@@ -244,7 +250,8 @@ async function handleRpcRequest(req: Request, res: Response, next: NextFunction)
         const result = await tryRpc(currentRpcUrl);
         return res.json(result);
       } catch (backupError) {
-        console.error('Backup RPC also failed:', backupError);
+        const backupMessage = backupError instanceof Error ? redactRpcUrl(backupError.message) : 'Unknown error';
+        console.error(`Backup RPC also failed: ${backupMessage}`);
       }
     }
 
@@ -271,7 +278,7 @@ app.use((_req: Request, res: Response) => {
 
 // Error handler
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error('Proxy error:', err);
+  console.error(`Proxy error: ${redactRpcUrl(err.message || 'Unknown error')}`);
   res.status(500).json({
     jsonrpc: '2.0',
     error: { code: -32000, message: 'Internal server error' },

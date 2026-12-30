@@ -28,6 +28,7 @@ import {
 } from '@solana/spl-token';
 import { createMetadataAccountV3 } from '@metaplex-foundation/mpl-token-metadata';
 import { fromWeb3JsPublicKey, toWeb3JsInstruction } from '@metaplex-foundation/umi-web3js-adapters';
+import { confirmAction } from '@/components/ConfirmDialog';
 import {
   getUmi,
   estimateUploadCost,
@@ -134,7 +135,7 @@ export function Phase4Tools({ slug }: { slug: string }) {
     const summary = `${descriptionText}\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${(
       (fee.value ?? 5000) / LAMPORTS_PER_SOL
     ).toFixed(6)} SOL\n${rentText}`;
-    if (!window.confirm(summary)) throw new Error('Transaction cancelled.');
+    if (!(await confirmAction(summary))) throw new Error('Transaction cancelled.');
     return sendAndConfirmWalletTx(wallet, connection, tx, latest, signers);
   }
 
@@ -148,13 +149,14 @@ export function Phase4Tools({ slug }: { slug: string }) {
       wallet
     );
     if (
-      !window.confirm(
+      !(await confirmAction(
         `Upload the image and metadata to permanent Arweave storage.\nPlatform fee: Free (0 SOL)\nEstimated image upload: ${(
           imageCost / LAMPORTS_PER_SOL
         ).toFixed(6)} SOL\nEstimated metadata upload: ${(jsonCost / LAMPORTS_PER_SOL).toFixed(
           6
-        )} SOL\nUpload fees are paid by your wallet to Arweave/Irys and are not refunded if you cancel the on-chain transaction.`
-      )
+        )} SOL\nUpload fees are paid by your wallet to Arweave/Irys and are not refunded if you cancel the on-chain transaction.`,
+        { title: 'Confirm Arweave Upload', confirmLabel: 'Upload & Continue' }
+      ))
     ) {
       throw new Error('Upload cancelled.');
     }
@@ -449,14 +451,15 @@ export function Phase4Tools({ slug }: { slug: string }) {
     );
     const networkFee = fees.reduce((sum, item) => sum + (item.value ?? 5000), 0);
     if (
-      !window.confirm(
+      !(await confirmAction(
         `Send ${transfers.length} NFTs in ${batches.length} transaction(s).\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${(
           networkFee / LAMPORTS_PER_SOL
         ).toFixed(6)} SOL\nEstimated new ATA rent: ${(
           (newAtas.filter(Boolean).length * rent) /
           LAMPORTS_PER_SOL
-        ).toFixed(6)} SOL`
-      )
+        ).toFixed(6)} SOL`,
+        { title: 'Confirm NFT Distribution' }
+      ))
     ) {
       throw new Error('NFT distribution cancelled.');
     }

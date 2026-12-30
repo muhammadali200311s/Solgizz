@@ -27,9 +27,8 @@ import { getUmi } from '@/lib/metaplex';
 import bs58 from 'bs58';
 import { Buffer } from 'buffer';
 import BN from 'bn.js';
-import { Raydium, TxVersion, DEVNET_PROGRAM_ID, CREATE_CPMM_POOL_PROGRAM, CREATE_CPMM_POOL_FEE_ACC } from '@raydium-io/raydium-sdk-v2';
-import { Percent } from '@raydium-io/raydium-sdk-v2';
 import { getNetwork } from '@/config/network';
+import { confirmAction } from '@/components/ConfirmDialog';
 import { sendAndConfirmWalletTx } from '@/lib/tx';
 import { findVanityMintKeypair } from '@/lib/vanity';
 import { validateRecipientCsv, formatCleanCsv, getSampleCsv, saveSnapshotHandoff, consumeSnapshotHandoff } from '@/lib/csv';
@@ -581,7 +580,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
       ? `\nToken-2022 transfer fee (${(activeTransferFee.transferFeeBasisPoints / 100).toFixed(2)}%): ${formatUnits(totalTaxFee.toString(), mintInfo.decimals)} withheld; recipients receive ~${formatUnits(totalNetDelivered.toString(), mintInfo.decimals)} total (${grossUpTransferFee ? 'gross-up enabled' : 'deducted from sent amount'})`
       : '';
     const summary = `Send ${remainingCount} remaining token transfers in ${totalBatches} transaction(s)${initialCompleted ? ` (resuming after ${initialCompleted} confirmed recipients)` : ''}.${taxNote}\nPlatform fee: Free (0 SOL)\nEstimated network fee: ~${networkFee.toFixed(6)} SOL\nEstimated rent for ${newAccounts} new token accounts: ~${rent.toFixed(4)} SOL\nBatches are signed in waves of up to ${WAVE_TX_LIMIT} transactions to prevent blockhash expiry.`;
-    if (!window.confirm(summary)) throw new Error('Transaction cancelled.');
+    if (!(await confirmAction(summary, { title: 'Confirm Token Distribution' }))) throw new Error('Transaction cancelled.');
 
     let completed = initialCompleted;
     for (let waveStart = initialCompleted; waveStart < recipients.length; waveStart += BATCH_SIZE * WAVE_TX_LIMIT) {
@@ -698,7 +697,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const route = (build.routePlan || []).map((hop: any) => hop.swapInfo?.label).filter(Boolean).join(' → ') || 'Jupiter route';
     const impact = Number(build.priceImpactPct || 0) * 100;
     const summary = `Swap ${amount} ${inputMint.equals(NATIVE_MINT) ? 'SOL' : inputMint.toBase58()} for about ${outputText} ${outputMint.equals(NATIVE_MINT) ? 'SOL' : outputMint.toBase58()}\nRoute: ${route}\nPrice impact: ${impact.toFixed(3)}%\nSlippage limit: ${(Number(build.slippageBps ?? slip) / 100).toFixed(2)}%\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated account rent: ${(estimatedRent / LAMPORTS_PER_SOL).toFixed(6)} SOL\nJupiter route: Metis on-chain router`;
-    if (!window.confirm(summary)) throw new Error('Swap cancelled.');
+    if (!(await confirmAction(summary, { title: 'Confirm Swap' }))) throw new Error('Swap cancelled.');
     const transaction = new VersionedTransaction(message);
     const signature = await sendAndConfirmWalletTx(wallet, connection, transaction, { blockhash, lastValidBlockHeight });
     setStatus(`Swap confirmed: ${signature}\nEstimated output: ${outputText}\nRoute: ${route}`);
@@ -731,6 +730,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     if (rawA <= 0n || rawB <= 0n) throw new Error('Both initial liquidity amounts must be greater than zero.');
     const network = getNetwork();
     setStatus('Loading Raydium pool configuration…');
+    const { Raydium, TxVersion, DEVNET_PROGRAM_ID, CREATE_CPMM_POOL_PROGRAM, CREATE_CPMM_POOL_FEE_ACC } = await import('@raydium-io/raydium-sdk-v2');
     const raydium = await Raydium.load({
       connection,
       owner: wallet.publicKey,
@@ -780,7 +780,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     setStatus('Simulating pool creation…');
     const simulation = await connection.simulateTransaction(tx);
     if (simulation.value.err) throw new Error(`Raydium simulation failed: ${JSON.stringify(simulation.value.err)}${simulation.value.logs?.length ? `\n${simulation.value.logs.slice(-4).join('\n')}` : ''}`);
-    if (!window.confirm(summary)) throw new Error('Pool creation cancelled.');
+    if (!(await confirmAction(summary, { title: 'Confirm Pool Creation' }))) throw new Error('Pool creation cancelled.');
     const signature = await sendAndConfirmWalletTx(wallet, connection, tx, latest);
     setStatus(`Raydium CPMM pool created.\nPool ID: ${pool.extInfo.address.poolId.toBase58()}\nLP mint: ${pool.extInfo.address.lpMint.toBase58()}\nTransaction: ${signature}`);
   }
@@ -792,6 +792,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const slippage = Number(slippageBps);
     if (!Number.isInteger(slippage) || slippage < 0 || slippage > 5000) throw new Error('Slippage must be from 0 to 5000 basis points.');
     const network = getNetwork();
+    const { Raydium, TxVersion, Percent, DEVNET_PROGRAM_ID, CREATE_CPMM_POOL_PROGRAM } = await import('@raydium-io/raydium-sdk-v2');
     const raydium = await Raydium.load({
       connection,
       owner: wallet.publicKey,
@@ -886,7 +887,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     setStatus('Simulating Raydium liquidity transaction…');
     const simulation = await connection.simulateTransaction(tx, { sigVerify: false, commitment: 'confirmed' });
     if (simulation.value.err) throw new Error(`Raydium simulation failed: ${JSON.stringify(simulation.value.err)}${simulation.value.logs?.length ? `\n${simulation.value.logs.slice(-4).join('\n')}` : ''}`);
-    if (!window.confirm(fullSummary)) throw new Error('Transaction cancelled.');
+    if (!(await confirmAction(fullSummary, { title: 'Confirm Liquidity Transaction' }))) throw new Error('Transaction cancelled.');
     const signature = await sendAndConfirmWalletTx(wallet, connection, tx, latest);
     setStatus(`${resultLabel}.\nTransaction: ${signature}`);
   }
@@ -963,7 +964,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
       connection.getFeeForMessage(createTx.compileMessage(), 'confirmed'),
       connection.getMinimumBalanceForRentExemption(8_192),
     ]);
-    if (!window.confirm(`Create a Meteora DLMM pool and then seed an initial position.\nPool address: ${pairAddress.toBase58()}\nInitial price: ${humanPrice} Token B per Token A\nBin step: ${step} bps · swap fee: ${feeBps} bps\nInitial deposits: ${amount} Token A and ${amountB} Token B\nPlatform fee: Free (0 SOL)\nEstimated first-step network fee: ${((createFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated pool account rent: ${(createRent / LAMPORTS_PER_SOL).toFixed(6)} SOL (approximate)\nCluster: ${network}. The pool transaction happens first; if seeding then fails, the new empty pool remains and you can add liquidity later.`)) throw new Error('Pool creation cancelled.');
+    if (!(await confirmAction(`Create a Meteora DLMM pool and then seed an initial position.\nPool address: ${pairAddress.toBase58()}\nInitial price: ${humanPrice} Token B per Token A\nBin step: ${step} bps · swap fee: ${feeBps} bps\nInitial deposits: ${amount} Token A and ${amountB} Token B\nPlatform fee: Free (0 SOL)\nEstimated first-step network fee: ${((createFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated pool account rent: ${(createRent / LAMPORTS_PER_SOL).toFixed(6)} SOL (approximate)\nCluster: ${network}. The pool transaction happens first; if seeding then fails, the new empty pool remains and you can add liquidity later.`, { title: 'Confirm Meteora Pool' }))) throw new Error('Pool creation cancelled.');
     await simulateAndSendLegacy(createTx, [], `Create Meteora DLMM pool ${pairAddress.toBase58()}`, 0, latestCreate);
     setStatus('Pool created. Preparing the initial liquidity position…');
     const dlmm = await DLMM.create(connection, pairAddress, { cluster });
@@ -996,7 +997,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
       ? await connection.simulateTransaction(tx, { sigVerify: false, commitment: 'confirmed' })
       : await connection.simulateTransaction(tx);
     if (simulation.value.err) throw new Error(`Transaction simulation failed: ${JSON.stringify(simulation.value.err)}${simulation.value.logs?.length ? `\n${simulation.value.logs.slice(-5).join('\n')}` : ''}`);
-    if (!window.confirm(`${description}\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated rent: ${(rentLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`)) throw new Error('Transaction cancelled.');
+    if (!(await confirmAction(`${description}\nEstimated network fee: ${((networkFee.value ?? 5000) / LAMPORTS_PER_SOL).toFixed(6)} SOL\nEstimated rent: ${(rentLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`))) throw new Error('Transaction cancelled.');
     const signature = await sendAndConfirmWalletTx(wallet, connection, tx, latest, signers);
     setStatus(`Confirmed: ${signature}`);
     return signature;
@@ -1069,6 +1070,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     if (!wallet.publicKey) throw new Error('Connect your wallet to view its liquidity positions.');
     const results: string[] = [];
     setStatus('Scanning your wallet and liquidity positions…');
+    const { Raydium } = await import('@raydium-io/raydium-sdk-v2');
     const raydium = await Raydium.load({ connection, owner: wallet.publicKey, cluster: getNetwork(), disableFeatureCheck: true, disableLoadToken: true });
     const lpMints = new Set<string>();
     for (const program of [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID]) {
@@ -1202,7 +1204,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const totalBatches = Math.ceil(recipients.length / BATCH_SIZE);
     const recipientTotal = recipients.reduce((total, row) => total + row.lamports, 0);
     const summary = `Send SOL to ${recipients.length} wallets in ${totalBatches} transaction(s)\nRecipient total: ${(recipientTotal / LAMPORTS_PER_SOL).toFixed(9)} SOL\nPlatform fee: Free (0 SOL)\nEstimated network fee: ~${(totalBatches * 0.000005).toFixed(6)} SOL\nEstimated rent: 0 SOL`;
-    if (!window.confirm(summary)) throw new Error('Transaction cancelled.');
+    if (!(await confirmAction(summary, { title: 'Confirm SOL Distribution' }))) throw new Error('Transaction cancelled.');
     const signatures: string[] = [];
     for (let waveStart = 0; waveStart < recipients.length; waveStart += BATCH_SIZE * WAVE_TX_LIMIT) {
       const waveEnd = Math.min(recipients.length, waveStart + BATCH_SIZE * WAVE_TX_LIMIT);
@@ -1239,7 +1241,7 @@ function ExistingToolPage({ slug }: { slug: string }) {
     const simulation = await connection.simulateTransaction(tx);
     if (simulation.value.err) throw new Error(`Transaction simulation failed: ${JSON.stringify(simulation.value.err)}${simulation.value.logs?.length ? `\n${simulation.value.logs.slice(-5).join('\n')}` : ''}`);
     const estimate = (networkFee.value ?? 5000) / 1e9;
-    if (!window.confirm(`${description}\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${estimate.toFixed(6)} SOL\nEstimated rent: ${((options.rentLamports ?? 0) / LAMPORTS_PER_SOL).toFixed(6)} SOL`)) throw new Error('Transaction cancelled.');
+    if (!(await confirmAction(`${description}\nPlatform fee: Free (0 SOL)\nEstimated network fee: ${estimate.toFixed(6)} SOL\nEstimated rent: ${((options.rentLamports ?? 0) / LAMPORTS_PER_SOL).toFixed(6)} SOL`))) throw new Error('Transaction cancelled.');
     return sendAndConfirmWalletTx(wallet, connection, tx, latest, options.partialSigners || []);
   }
 

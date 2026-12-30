@@ -5,6 +5,7 @@ import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import { useEffect } from 'react';
 import { WalletProviders } from '@/components/providers/WalletProvider';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { ConfirmDialogHost } from '@/components/ConfirmDialog';
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -31,6 +32,7 @@ export default function App({ Component, pageProps }: AppProps) {
         <MainLayout>
           <Component {...pageProps} />
         </MainLayout>
+        <ConfirmDialogHost />
       </WalletProviders>
     </div>
   );
