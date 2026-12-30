@@ -1,8 +1,35 @@
 # Solgizz — Free, Open-Source Non-Custodial Solana Toolkit
 
+[![CI](https://github.com/muhammadali200311s/Solgizz/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammadali200311s/Solgizz/actions/workflows/ci.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![Solana](https://img.shields.io/badge/Solana-Devnet%20%2F%20Mainnet-009963?logo=solana&logoColor=white)](https://solana.com/)
+
 A 100% free, open-source, non-custodial Solana utility suite built with **Next.js**, **TypeScript**, and **Tailwind CSS**. Includes tools for token creation, Token-2022 extensions, authority management, CSV airdrops, DEX liquidity pools, swaps, NFTs, and wallet utilities — with **zero platform fees, zero commissions, zero ads, and zero trackers**.
 
 > **Safety first:** Solgizz defaults to **Devnet**, never asks for private keys or seed phrases, simulates transactions before opening your wallet, and performs all signing strictly client-side.
+
+## Engineering Highlights
+
+- **Atomic Client-Side Transaction Pipeline:** Every action runs `build → simulate → native <dialog> review → wallet.sendTransaction (signAndSendTransaction) → confirm`, showing estimated network fees and refundable rent before opening the wallet.
+- **Dynamic Code-Splitting for Heavy DEX SDKs:** `@raydium-io/raydium-sdk-v2`, `@meteora-ag/dlmm`, `@orca-so/whirlpools-sdk`, `@pump-fun/pump-sdk`, and `@streamflow/stream` are dynamically imported on demand, keeping lightweight tools fast and reducing static build overhead.
+- **Resilient 5,000-Wallet CSV Multisender:** Client-side row validation with one-click invalid row cleanup, batched `getMultipleAccountsInfo` ATA lookups, wave signing (fresh blockhash per 20-tx wave), `localStorage` resume state, and exact **Token-2022 `TransferFeeConfig`** gross-up math (`createTransferCheckedWithFeeInstruction`).
+- **Hardened Self-Hostable RPC & Swap Proxy (`rpc-proxy/`):** Keeps Helius and Jupiter API keys off the client with strict `Origin` allowlisting, IP rate limiting, bounded JSON-RPC batch validation (`<= 20`), fixed-destination `/jupiter/build` validation, `nosniff` headers, API-key redaction in logs, and automatic failover with primary recovery cooldown.
+- **Monorepo Type Safety & Strict Headers:** Shared npm workspaces (`app` + `rpc-proxy`), pinned dependencies, CI typecheck/build verification, zero `dangerouslySetInnerHTML`/XSS sinks, and strict CSP in `app/public/_headers`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  User["User Browser (Next.js Static App)"] -->|Sign & Send| Wallet["Phantom / Solflare / Backpack"]
+  Wallet -->|Signed Tx| Solana["Solana Blockchain (Devnet / Mainnet)"]
+  User -->|Read RPC / Quote| Proxy["Optional RPC Proxy (Express + TS)"]
+  Proxy -->|Primary| Helius["Helius RPC"]
+  Proxy -->|Failover| Backup["Backup RPC"]
+  Proxy -->|Swap Build| Jupiter["Jupiter Swap API v2"]
+  User -->|Logo & Metadata| Arweave["Arweave via Irys (User-Paid)"]
+```
 
 ## Highlights
 
@@ -122,9 +149,10 @@ See [rpc-proxy/README.md](rpc-proxy/README.md) for deployment details (pm2 + ngi
 - Exact dependency versions pinned with committed lockfile
 - Zero analytics, ads, trackers, or database
 - Strict Content-Security-Policy in `app/public/_headers`
-- Secret/API-key redaction in `rpc-proxy` startup and failover logs
+- Secret/API-key redaction in `rpc-proxy` startup, failover, and error logs
 - No private keys or seed phrases ever requested or stored
 - Transactions simulated before requesting wallet signature via `signAndSendTransaction`
+- See [SECURITY.md](SECURITY.md) to report vulnerabilities privately
 
 ## Disclaimer
 
